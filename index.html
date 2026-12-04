@@ -36,7 +36,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <header class="top">
   <button class="ibtn" id="btnInfo" aria-label="Info om spillet">i</button>
   <h1>Gold Digger</h1>
-  <span class="ver" id="ver">v0.1.0</span>
+  <span class="ver" id="ver">v0.2.0</span>
 </header>
 
 <style>
@@ -124,7 +124,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <dialog id="info">
   <div class="dlg">
     <h2>Gold Digger</h2>
-    <p>Versjon <span id="infoVer"></span> – prototype, steg 1: kjernefysikk.</p>
+    <p>Versjon <span id="infoVer"></span> – prototype med kjernefysikk og animert gruvearbeider.</p>
     <h3>Mål</h3>
     <p>Grav deg fram, samle nok gull til at utgangen åpner (grønn), og kom deg ut før tiden går.</p>
     <h3>Regler</h3>
@@ -139,6 +139,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = restart, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
     <h3>Endringslogg</h3>
     <ul>
+      <li><b>0.2.0</b> – Ny gruvearbeider med hjelmlykt, skjegg, overall og hakke. Han hakker når han graver (jordsmuler spruter), putter gull i lomma (+10 flyter opp), lener seg mot steiner han dytter, går med skritt, puster og blunker.</li>
       <li><b>0.1.0</b> – Første prototype: deterministisk tick-motor (7 ticks/s), fall, rulling, knusing, dytting, gull, utgang, tid, liv, poeng, 2 testbrett, tastatur og touch.</li>
     </ul>
     <button class="close" id="infoClose">Lukk</button>

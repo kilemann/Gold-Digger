@@ -59,6 +59,7 @@ function showIntro() {
 
 // Etter manuell restart/brettbytte: synk det UI-et har vist, så vi ikke viser intro to ganger.
 function resetView() {
+  renderer.resetFx();
   shownState = game.state;
   shownLevel = game.levelIndex;
   snap = true;
@@ -95,6 +96,7 @@ function onStateChange() {
       setOverlay('Alle brett klart!', `Sluttpoeng: ${game.score}. Trykk en retning for å spille igjen.`);
       break;
     case S_PLAYING: // nytt forsøk eller nytt brett
+      renderer.resetFx();
       snap = true;
       showIntro();
       break;
@@ -112,6 +114,7 @@ function loop(now) {
     let steps = 0;
     while (acc >= TICK_MS && steps < MAX_STEPS) {
       tick(game, controls.readDir());
+      renderer.onTick(game, now);
       acc -= TICK_MS;
       steps++;
       onStateChange();
@@ -119,7 +122,7 @@ function loop(now) {
     }
   }
   frame++;
-  renderer.draw(game, { debug, frame, face: controls.face, snapCamera: snap });
+  renderer.draw(game, { debug, frame, now, snapCamera: snap });
   snap = false;
   hud();
   requestAnimationFrame(loop);

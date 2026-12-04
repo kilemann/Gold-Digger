@@ -30,6 +30,8 @@ export function createGame(levels = LEVELS) {
     stateTicks: 0,     // nedtelling for pauser (død / brett ferdig)
     deathReason: '',
     events: 0,
+    act: 0,          // A_* – hva spilleren gjorde sist tick (til animasjon)
+    actDir: 0,
   };
   loadLevel(s, 0);
   return s;

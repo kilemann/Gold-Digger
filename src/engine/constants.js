@@ -1,7 +1,7 @@
 // Gold Digger – motor-konstanter
 // Alt her er rene heltall slik at det kan oversettes 1:1 til C / m68k (#define / EQU).
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 // ---- Celletyper (1 byte per celle) ----
 export const T_EMPTY = 0;
@@ -28,6 +28,15 @@ export const DIR_LEFT = 3;
 export const DIR_RIGHT = 4;
 export const DX = [0, 0, 0, -1, 1];
 export const DY = [0, -1, 1, 0, 0];
+
+// ---- Spillerens handling denne ticken (for animasjon/lyd – påvirker ikke fysikken) ----
+export const A_NONE = 0;    // står i ro
+export const A_WALK = 1;    // gikk inn i tom celle
+export const A_DIG = 2;     // gravde bort jord
+export const A_GOLD = 3;    // plukket opp gull
+export const A_PUSH = 4;    // dyttet en stein
+export const A_STRAIN = 5;  // presser mot en stein (venter på dytte-forsinkelsen)
+export const A_BLOCKED = 6; // gikk mot vegg/stein som ikke rikker seg
 
 // ---- Timing ----
 export const TICK_RATE = 7;          // ticks per sekund

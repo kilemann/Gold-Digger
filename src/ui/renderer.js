@@ -4,9 +4,16 @@
 
 import {
   T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE,
-  F_FALLING, F_MOVED, EXPLODE_TICKS,
+  F_FALLING, F_MOVED, EXPLODE_TICKS, TICK_RATE, SCORE_GOLD,
+  A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, DIR_LEFT, DIR_RIGHT, DX, DY,
 } from '../engine/constants.js';
 import { isExitOpen } from '../engine/game.js';
+import { drawMiner } from './miner.js';
+
+const TICK_MS = 1000 / TICK_RATE;
+// Varighet på animasjoner (ms). Hakk og skritt varer én tick, så de gjentas jevnt når man holder inne.
+const DUR = { [A_WALK]: TICK_MS, [A_DIG]: TICK_MS * 1.05, [A_PUSH]: TICK_MS, [A_STRAIN]: TICK_MS };
+const POCKET_MS = 520;
 
 const MIN_TILE = 22; // CSS-piksler – under dette scroller kameraet i stedet for å krympe
 
@@ -121,26 +128,110 @@ export function createRenderer(canvas) {
     }
   };
 
-  const drawPlayer = (face) => (g, s) => {
-    // kropp
-    g.fillStyle = '#2f6fd6'; g.fillRect(s * .3, s * .48, s * .4, s * .32);
-    // bein
-    g.fillStyle = '#1c2f55'; g.fillRect(s * .32, s * .8, s * .13, s * .18); g.fillRect(s * .55, s * .8, s * .13, s * .18);
-    // hode
-    g.fillStyle = '#f2c9a0'; g.fillRect(s * .32, s * .22, s * .36, s * .27);
-    // hjelm
-    g.fillStyle = '#ffcc00'; g.fillRect(s * .26, s * .12, s * .48, s * .14);
-    g.fillStyle = '#fff6c0';
-    const lx = face < 0 ? s * .22 : s * .66;
-    g.fillRect(lx, s * .14, s * .12, s * .09);
-    // øye
-    g.fillStyle = '#1a1a1a';
-    g.fillRect(face < 0 ? s * .37 : s * .55, s * .3, s * .07, s * .07);
-    // hakke
-    g.strokeStyle = '#c0c0c0'; g.lineWidth = Math.max(1.5, s * .07);
-    const hx = face < 0 ? s * .2 : s * .8;
-    g.beginPath(); g.moveTo(hx, s * .5); g.lineTo(hx, s * .85); g.stroke();
-  };
+  // ---------- Animasjonstilstand (kun UI) ----------
+  const anim = { act: A_NONE, dir: 0, t0: 0, face: 1, step: false, pocketT0: -1e9 };
+  let fx = [];   // partikler: jordsmuler, gullglimt, poeng-tekst (i rutenett-koordinater)
+
+  /** Kalles av main etter hver tick, så animasjonen følger det motoren faktisk gjorde. */
+  function onTick(state, now) {
+    const act = state.act;
+    if (state.actDir === DIR_LEFT) anim.face = -1;
+    else if (state.actDir === DIR_RIGHT) anim.face = 1;
+    if (act === A_NONE || act === A_BLOCKED) {
+      if (anim.act === A_STRAIN) anim.act = A_NONE;
+      return;
+    }
+    anim.act = act === A_GOLD ? A_WALK : act;
+    anim.dir = state.actDir;
+    anim.t0 = now;
+    anim.step = !anim.step;
+    const cx = state.px + 0.5;
+    const cy = state.py + 0.5;
+    if (act === A_DIG) {
+      // jordsmuler spruter bakover fra der hakka traff
+      const dx = DX[state.actDir]; const dy = DY[state.actDir];
+      for (let k = 0; k < 7; k++) {
+        const spread = (k - 3) * 0.35;
+        fx.push({ kind: 'crumb', t0: now, life: 380 + k * 25,
+          x: cx + dx * 0.35, y: cy + dy * 0.35 + 0.1,
+          vx: -dx * (1.2 + (k % 3) * 0.5) + (dy ? spread : spread * 0.4),
+          vy: -2.2 - (k % 4) * 0.5 - dy * 0.8,
+          c: k % 2 ? '#7d5030' : '#5a361c', r: 0.05 + (k % 3) * 0.025 });
+      }
+    }
+    if (act === A_GOLD) {
+      anim.pocketT0 = now;
+      fx.push({ kind: 'nugget', t0: now, life: POCKET_MS, x: cx, y: cy });
+      fx.push({ kind: 'text', t0: now, life: 800, x: cx, y: state.py - 0.1, text: '+' + SCORE_GOLD });
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2;
+        fx.push({ kind: 'spark', t0: now + 160, life: 360, x: cx, y: cy - 0.1, vx: Math.cos(ang) * 1.6, vy: Math.sin(ang) * 1.6 });
+      }
+    }
+  }
+
+  function playerPose(state, now) {
+    const dur = DUR[anim.act] || 1;
+    let p = (now - anim.t0) / dur;
+    let act = anim.act;
+    if (p >= 1) {
+      // ferdig: hold dytte-positur mens man fortsatt presser, ellers hvile
+      if (act !== A_STRAIN) act = A_NONE;
+      p = 1;
+    }
+    const pk = (now - anim.pocketT0) / POCKET_MS;
+    return { face: anim.face, act, dir: anim.dir, p, t: now, stepSide: anim.step,
+      pocketP: pk >= 0 && pk <= 1 ? pk : -1, golds: state.gold };
+  }
+
+  function drawFx(ox, oy, now, state) {
+    const keep = [];
+    for (const f of fx) {
+      const k = (now - f.t0) / f.life;
+      if (k < 0) { keep.push(f); continue; }
+      if (k >= 1) continue;
+      keep.push(f);
+      const sec = (now - f.t0) / 1000;
+      if (f.kind === 'crumb') {
+        const x = f.x + f.vx * sec; const y = f.y + f.vy * sec + 9 * sec * sec;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = f.c;
+        ctx.fillRect(ox + x * tile, oy + y * tile, f.r * tile * 2, f.r * tile * 2);
+      } else if (f.kind === 'spark') {
+        const x = f.x + f.vx * sec; const y = f.y + f.vy * sec;
+        ctx.globalAlpha = 1 - k;
+        ctx.fillStyle = '#fff1b0';
+        const r = tile * 0.06 * (1 - k) + 1;
+        ctx.fillRect(ox + x * tile - r, oy + y * tile - r / 3, r * 2, r * 0.66);
+        ctx.fillRect(ox + x * tile - r / 3, oy + y * tile - r, r * 0.66, r * 2);
+      } else if (f.kind === 'nugget') {
+        // gullklumpen hopper opp og ned i lomma (lomma sitter ca. 60 % ned på figuren)
+        const e = k * k * (3 - 2 * k);
+        const tx = state.px + 0.5; const ty = state.py + 0.6;
+        const x = f.x + (tx - f.x) * e;
+        const y = f.y - 0.55 * Math.sin(Math.PI * Math.min(1, k * 1.1)) + (ty - f.y) * e;
+        const r = tile * (0.2 - 0.12 * e);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#b07d12';
+        ctx.beginPath(); ctx.moveTo(ox + x * tile, oy + y * tile - r); ctx.lineTo(ox + x * tile + r, oy + y * tile);
+        ctx.lineTo(ox + x * tile, oy + y * tile + r); ctx.lineTo(ox + x * tile - r, oy + y * tile); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#f5c542';
+        ctx.beginPath(); ctx.arc(ox + x * tile, oy + y * tile, r * 0.55, 0, Math.PI * 2); ctx.fill();
+      } else if (f.kind === 'text') {
+        ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
+        ctx.font = `700 ${Math.max(11, tile * 0.42) | 0}px Silkscreen, ui-monospace, monospace`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const x = ox + f.x * tile; const y = oy + (f.y - k * 0.9) * tile;
+        ctx.fillStyle = '#3a2408'; ctx.fillText(f.text, x + 1, y + 1);
+        ctx.fillStyle = '#f5c542'; ctx.fillText(f.text, x, y);
+        ctx.textAlign = 'start';
+      }
+    }
+    ctx.globalAlpha = 1;
+    fx = keep.length > 200 ? keep.slice(-200) : keep;
+  }
+
+  function resetFx() { fx = []; anim.act = A_NONE; anim.pocketT0 = -1e9; }
 
   // ---------- Tegning per frame ----------
   function draw(state, opts) {
@@ -186,7 +277,7 @@ export function createRenderer(canvas) {
           case T_WALL: spr = sprite('wall', drawWall); break;
           case T_STEEL: spr = sprite('steel', drawSteel); break;
           case T_EXIT: spr = exitOpen ? sprite('exitO', drawExit(true)) : sprite('exitC', drawExit(false)); break;
-          case T_PLAYER: spr = sprite(opts.face < 0 ? 'plL' : 'plR', drawPlayer(opts.face)); break;
+          case T_PLAYER: break; // tegnes i eget lag under, så hakka kan nå utenfor cellen
           case T_EXPLODE: drawExplosion(px, py, aux[i]); break;
           default: break;
         }
@@ -207,6 +298,13 @@ export function createRenderer(canvas) {
         if (opts.debug) drawDebug(px, py, t, flags[i]);
       }
     }
+
+    // Eget lag: spilleren og effekter over alle fliser
+    const now = opts.now;
+    if (state.playerAlive && !state.exited && type[state.py * cols + state.px] === T_PLAYER) {
+      drawMiner(ctx, ox + state.px * tile, oy + state.py * tile, tile, playerPose(state, now));
+    }
+    drawFx(ox, oy, now, state);
   }
 
   function drawExplosion(px, py, left) {
@@ -230,7 +328,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#7cf'; ctx.fillText(s, px + 2, py + 1);
   }
 
-  return { resize, draw, get tile() { return tile; } };
+  return { resize, draw, onTick, resetFx, get tile() { return tile; } };
 }
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }

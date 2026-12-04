@@ -24,6 +24,7 @@ import {
   T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE,
   F_FALLING, F_MOVED, DIR_NONE, DIR_UP, DX, DY,
   PUSH_DELAY, EXPLODE_TICKS, SCORE_GOLD,
+  A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED,
 } from './constants.js';
 import { getType, moveCell, setCell } from './grid.js';
 
@@ -108,6 +109,8 @@ function updatePlayer(s, x, y, i, dir) {
     s.pushTicks = 0;
     return;
   }
+  s.actDir = dir;
+  s.act = A_BLOCKED; // overskrives under hvis noe faktisk skjer
   const dx = DX[dir];
   const dy = DY[dir];
   const nx = x + dx;
@@ -120,16 +123,19 @@ function updatePlayer(s, x, y, i, dir) {
   switch (t) {
     case T_EMPTY:
       movePlayer(s, i, to, nx, ny);
+      s.act = A_WALK;
       break;
     case T_DIRT:
       movePlayer(s, i, to, nx, ny);
       s.events |= EV_DIG;
+      s.act = A_DIG;
       break;
     case T_GOLD:
       s.gold++;
       s.score += SCORE_GOLD;
       movePlayer(s, i, to, nx, ny);
       s.events |= EV_GOLD;
+      s.act = A_GOLD;
       break;
     case T_EXIT:
       if (s.gold >= s.required) {
@@ -139,6 +145,7 @@ function updatePlayer(s, x, y, i, dir) {
         s.py = ny;
         s.exited = true;
         s.events |= EV_EXIT;
+        s.act = A_WALK;
       }
       break;
     case T_ROCK: {
@@ -151,6 +158,7 @@ function updatePlayer(s, x, y, i, dir) {
         && getType(g, nx, ny + 1) !== T_EMPTY;
       if (!ok) { s.pushTicks = 0; break; }
       s.pushTicks++;
+      s.act = A_STRAIN;
       if (s.pushTicks > PUSH_DELAY) {
         const behind = ny * g.cols + bx;
         moveCell(g, to, behind);
@@ -158,6 +166,7 @@ function updatePlayer(s, x, y, i, dir) {
         movePlayer(s, i, to, nx, ny);
         s.pushTicks = 0;
         s.events |= EV_PUSH;
+        s.act = A_PUSH;
       }
       break;
     }
@@ -175,6 +184,8 @@ export function stepPhysics(s, dir) {
   const g = s.grid;
   const { cols, rows, type, flags } = g;
   s.events = 0;
+  s.act = A_NONE;
+  s.actDir = DIR_NONE;
 
   // Steg 1: nullstill "flyttet"-flagget
   for (let i = 0; i < flags.length; i++) flags[i] &= ~F_MOVED;

@@ -1,5 +1,15 @@
 # Endringslogg – Gold Digger
 
+## 0.2.0 – 2026-12-04
+Animert gruvearbeider.
+- Ny figur (`ui/miner.js`): gul hjelm med lykt og lyskjegle, skjegg, rutete skjorte, overall med lomme, støvler og hakke. Tegnes som vektorgrafikk, skarp i alle størrelser.
+- Hakker når jord graves bort (løft → slag → tilbake, retning følger graveretningen opp/ned/sidelengs), med jordsmuler som spruter bakover.
+- Plukker gull: klumpen hopper ned i lomma, glimt og «+10» flyter opp. Lomma glimter og buler litt mer jo mer gull du har.
+- Lener seg fram og skjelver litt mens han presser mot en stein, går med skritt, puster og blunker når han står stille.
+- Motoren melder hva spilleren gjorde hver tick (`act`/`actDir`: gå, grave, gull, dytte, presse, blokkert). Ren data, påvirker ikke fysikken – kan brukes til lyd senere og på Amiga.
+- Spilleren tegnes i eget lag over brettet, så hakka kan svinge utenfor sin egen rute.
+- Ny motortest for handlingene (17 tester).
+
 ## 0.1.0 – 2026-12-04
 Første spillbare prototype (Steg 1: kjernemotor).
 - Ren spillmotor uten DOM-avhengigheter: `engine/constants.js`, `grid.js`, `physics.js`, `game.js`, `levels.js`.

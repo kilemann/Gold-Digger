@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   T_EMPTY, T_ROCK, T_GOLD, T_PLAYER, T_EXPLODE, F_FALLING,
   DIR_NONE, DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN, S_DYING, S_LEVEL_DONE,
+  A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED,
 } from '../src/engine/constants.js';
 import { parseLevel } from '../src/engine/grid.js';
 import { stepPhysics } from '../src/engine/physics.js';
@@ -159,4 +160,15 @@ test('determinisme: samme input gir samme brett', () => {
   const seq = [4, 4, 2, 2, 2, 3, 0, 0, 2, 4, 4, 4, 1, 0, 2, 2, 4, 4];
   const run = () => { const g = createGame(); for (const d of seq) tick(g, d); return Array.from(g.grid.type).join(''); };
   assert.equal(run(), run());
+});
+
+test('motoren melder spillerens handling hver tick (til animasjon)', () => {
+  const s = mk(['########', '#P.* o #', '#......#', '########']);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.act, A_DIG);   assert.equal(s.actDir, DIR_RIGHT);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.act, A_GOLD);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.act, A_WALK);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.act, A_STRAIN);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.act, A_PUSH);
+  stepPhysics(s, DIR_NONE);  assert.equal(s.act, A_NONE);
+  stepPhysics(s, DIR_UP);    assert.equal(s.act, A_BLOCKED);
 });
