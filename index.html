@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#120b07">
+<title>Gold Digger</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Rubik:wght@400;600&display=swap">
+<style>
+/* VOICE: arkade-gruve, kort og lekent, tallene i fokus
+   IDEA: et gammelt arkadeskap gravd inn i fjellet – HUD som messingskilt over sjakten
+   PICTURE: selve spillbrettet, fyller skjermen; styrekors som messingknapp under
+   COLOUR and TYPE: jordsvart #120b07, gull #f5c542, kobber #c0703a; Silkscreen (HUD/titler) + Rubik
+   LAYOUT: header / HUD / brett (1fr) / kontroller; bredt landskap: kontroller i høyre kolonne */
+:root{color-scheme:dark;--bg:#120b07;--panel:#1f140d;--edge:#3a2618;--ink:#f3e6d0;--dim:#b49a7c;--gold:#f5c542;--cu:#c0703a;--red:#ff5a36;--ok:#2bd99a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"top" "hud" "stage" "ctl";padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.top{grid-area:top;display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--edge)}
+.ibtn{width:44px;height:44px;flex:none;border-radius:50%;border:2px solid var(--cu);background:#2a1a10;font:700 18px/1 Silkscreen,monospace;color:var(--gold)}
+.top h1{margin:0;font:700 22px/1 Silkscreen,monospace;color:var(--gold);letter-spacing:.5px;text-shadow:0 2px 0 #6b3d10}
+.top .ver{font:400 13px/1 Silkscreen,monospace;color:var(--dim);margin-left:auto}
+</style>
+<div class="app">
+<header class="top">
+  <button class="ibtn" id="btnInfo" aria-label="Info om spillet">i</button>
+  <h1>Gold Digger</h1>
+  <span class="ver" id="ver">v0.1.0</span>
+</header>
+
+<style>
+.hud{grid-area:hud;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:6px 8px;background:linear-gradient(#2a1a10,#1a110a);border-bottom:2px solid var(--edge)}
+.hud div{display:flex;flex-direction:column;align-items:center;padding:3px 2px;border-radius:6px;background:#120b07;border:1px solid #3a2618}
+.hud small{font-size:11px;color:var(--dim);line-height:1.2}
+.hud b{font:700 17px/1.2 Silkscreen,monospace;color:var(--ink);white-space:nowrap}
+.hud .gold b{color:var(--gold)}
+.hud .gold.done{border-color:var(--ok)}.hud .gold.done b{color:var(--ok)}
+.hud .low b{color:var(--red)}
+.hud .lives b{color:var(--red);font-family:Rubik,sans-serif}
+</style>
+<section class="hud" aria-label="Status">
+  <div><small>Brett</small><b id="hLevel">1/2</b></div>
+  <div class="gold"><small>Gull</small><b id="hGold">0/0</b></div>
+  <div><small>Tid</small><b id="hTime">0</b></div>
+  <div class="lives"><small>Liv</small><b id="hLives">♥♥♥</b></div>
+  <div><small>Poeng</small><b id="hScore">00000</b></div>
+</section>
+
+<style>
+.stage{grid-area:stage;position:relative;overflow:hidden;background:#0b0705}
+.stage canvas{position:absolute;inset:0;display:block;image-rendering:pixelated}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:rgba(10,6,3,.62);cursor:pointer}
+.overlay[hidden]{display:none}
+.card{max-width:420px;text-align:center;padding:20px 22px;border-radius:14px;background:var(--panel);border:2px solid var(--cu);box-shadow:0 10px 0 #0006}
+.card h2{margin:0 0 8px;font:700 24px/1.15 Silkscreen,monospace;color:var(--gold);text-wrap:balance}
+.card p{margin:0;color:var(--ink)}
+</style>
+<main class="stage" id="stage">
+  <canvas id="board" aria-label="Spillbrett"></canvas>
+  <div class="overlay" id="overlay"><div class="card"><h2 id="ovTitle">Gold Digger</h2><p id="ovText">Laster …</p></div></div>
+</main>
+
+<style>
+.ctl{grid-area:ctl;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px 14px;background:var(--panel);border-top:2px solid var(--edge)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;max-width:260px}
+.btns button{min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid var(--edge);background:#2a1a10;font-size:15px}
+.btns button[aria-pressed=true]{border-color:#7cf;color:#7cf}
+.pad{position:relative;width:min(44vw,190px);aspect-ratio:1;flex:none;border-radius:50%;background:radial-gradient(circle at 50% 40%,#3b2717,#1a110a 70%);border:3px solid var(--cu);touch-action:none;box-shadow:inset 0 -6px 0 #0007}
+.pad span{position:absolute;width:34%;height:34%;display:grid;place-items:center;border-radius:12px;background:#2e1e12;border:2px solid #5a3a22;color:var(--gold);font-size:22px;pointer-events:none}
+.pad .u{left:33%;top:3%}.pad .d{left:33%;bottom:3%}.pad .l{left:3%;top:33%}.pad .r{right:3%;top:33%}
+.pad[data-dir=up] .u,.pad[data-dir=down] .d,.pad[data-dir=left] .l,.pad[data-dir=right] .r{background:var(--gold);color:#3a2408;border-color:#fff3}
+.keys{display:none;font-size:13px;color:var(--dim)}
+@media (hover:hover) and (pointer:fine){.keys{display:block}}
+@media (min-width:900px) and (orientation:landscape){
+  .app{grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:auto auto minmax(0,1fr);grid-template-areas:"top top" "hud hud" "stage ctl"}
+  .ctl{flex-direction:column;justify-content:center;border-top:0;border-left:2px solid var(--edge)}
+  .btns{max-width:none;width:100%}
+  .pad{width:200px}
+}
+@media (max-height:520px) and (orientation:landscape){
+  .app{grid-template-columns:minmax(0,1fr) 200px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"top top" "stage ctl"}
+  .hud{display:none}
+  .ctl{flex-direction:column;justify-content:center;padding:8px}
+  .pad{width:150px}
+}
+</style>
+<footer class="ctl">
+  <div>
+    <div class="btns">
+      <button id="btnPause">Start</button>
+      <button id="btnRestart">Restart</button>
+      <button id="btnLevel">Neste brett</button>
+      <button id="btnDebug" aria-pressed="false">Flagg</button>
+    </div>
+    <p class="keys">Piler/WASD · Mellomrom pause · R restart · F flagg</p>
+  </div>
+  <div class="pad" id="pad" data-dir="" role="group" aria-label="Styrekors">
+    <span class="u">▲</span><span class="d">▼</span><span class="l">◀</span><span class="r">▶</span>
+  </div>
+</footer>
+</div>
+
+<style>
+dialog{max-width:min(520px,92vw);max-height:86dvh;overflow:auto;padding:0;border-radius:14px;border:2px solid var(--cu);background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dlg{padding:18px 20px}
+.dlg h2{margin:0 0 4px;font:700 22px/1.1 Silkscreen,monospace;color:var(--gold)}
+.dlg h3{margin:16px 0 6px;font:700 15px/1.2 Silkscreen,monospace;color:var(--cu)}
+.dlg p,.dlg li{font-size:15px}
+.dlg ul{padding-left:18px;margin:6px 0}
+.dlg .close{margin-top:14px;width:100%;min-height:44px;border-radius:10px;border:1px solid var(--cu);background:#2a1a10}
+</style>
+<dialog id="info">
+  <div class="dlg">
+    <h2>Gold Digger</h2>
+    <p>Versjon <span id="infoVer"></span> – prototype, steg 1: kjernefysikk.</p>
+    <h3>Mål</h3>
+    <p>Grav deg fram, samle nok gull til at utgangen åpner (grønn), og kom deg ut før tiden går.</p>
+    <h3>Regler</h3>
+    <ul>
+      <li>Stein og gull faller når det er tomt under. Fallende ting har <b style="color:var(--red)">rød ring og fartsstriper</b> – de knuser deg.</li>
+      <li>Ting som ligger i ro er trygge å stå under.</li>
+      <li>Stein og gull ruller av stein, gull og murvegg (ikke av jord eller stålkant).</li>
+      <li>Dytt en stein sidelengs ved å holde mot den et øyeblikk. Aldri oppover.</li>
+      <li>Grav aldri rett ned under en stein og stopp – den følger etter.</li>
+    </ul>
+    <h3>Kontroller</h3>
+    <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = restart, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
+    <h3>Endringslogg</h3>
+    <ul>
+      <li><b>0.1.0</b> – Første prototype: deterministisk tick-motor (7 ticks/s), fall, rulling, knusing, dytting, gull, utgang, tid, liv, poeng, 2 testbrett, tastatur og touch.</li>
+    </ul>
+    <button class="close" id="infoClose">Lukk</button>
+  </div>
+</dialog>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

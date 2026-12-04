@@ -1,0 +1,10 @@
+{
+  "name": "Gold Digger",
+  "short_name": "Gold Digger",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#120b07",
+  "theme_color": "#120b07",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

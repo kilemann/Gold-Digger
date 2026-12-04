@@ -1,0 +1,48 @@
+// Gold Digger – motor-konstanter
+// Alt her er rene heltall slik at det kan oversettes 1:1 til C / m68k (#define / EQU).
+
+export const VERSION = '0.1.0';
+
+// ---- Celletyper (1 byte per celle) ----
+export const T_EMPTY = 0;
+export const T_DIRT = 1;
+export const T_ROCK = 2;
+export const T_GOLD = 3;
+export const T_WALL = 4;      // murvegg – AVRUNDET: stein/gull ruller av
+export const T_STEEL = 5;     // stålvegg – kantvegg, flat, uknuselig
+export const T_PLAYER = 6;
+export const T_EXIT = 7;      // lukket/åpen avgjøres av spilltilstand (gold >= required)
+export const T_EXPLODE = 8;   // kortvarig eksplosjon (teller i cell-data)
+
+export const TYPE_NAMES = ['EMPTY', 'DIRT', 'ROCK', 'GOLD', 'WALL', 'STEEL', 'PLAYER', 'EXIT', 'EXPLODE'];
+
+// ---- Flagg (1 byte per celle, bitmaske) ----
+export const F_FALLING = 1;   // objektet var i fritt fall forrige tick (kan knuse)
+export const F_MOVED = 2;     // allerede håndtert denne ticken – rør ikke igjen
+
+// ---- Retninger ----
+export const DIR_NONE = 0;
+export const DIR_UP = 1;
+export const DIR_DOWN = 2;
+export const DIR_LEFT = 3;
+export const DIR_RIGHT = 4;
+export const DX = [0, 0, 0, -1, 1];
+export const DY = [0, -1, 1, 0, 0];
+
+// ---- Timing ----
+export const TICK_RATE = 7;          // ticks per sekund
+export const PUSH_DELAY = 1;         // antall ekstra ticks spilleren må presse før steinen flytter seg
+export const EXPLODE_TICKS = 4;      // levetid for eksplosjonscelle
+export const DEATH_DELAY_TICKS = 14; // pause (2 s) etter død før liv trekkes og brettet restartes
+export const EXIT_DELAY_TICKS = 7;   // pause etter fullført brett
+
+// ---- Poeng ----
+export const SCORE_GOLD = 10;
+export const SCORE_TIME_BONUS = 1;   // per sekund igjen på klokka
+
+// ---- Spilltilstander ----
+export const S_PLAYING = 0;
+export const S_DYING = 1;       // spiller knust/tid ute – venter på DEATH_DELAY
+export const S_LEVEL_DONE = 2;
+export const S_GAME_OVER = 3;
+export const S_WON = 4;         // alle brett ferdig

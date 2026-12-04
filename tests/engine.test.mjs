@@ -1,0 +1,162 @@
+// Kjør: node --test tests/
+// Rene motortester – ingen nettleser nødvendig.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  T_EMPTY, T_ROCK, T_GOLD, T_PLAYER, T_EXPLODE, F_FALLING,
+  DIR_NONE, DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN, S_DYING, S_LEVEL_DONE,
+} from '../src/engine/constants.js';
+import { parseLevel } from '../src/engine/grid.js';
+import { stepPhysics } from '../src/engine/physics.js';
+import { createGame, tick } from '../src/engine/game.js';
+import { LEVELS, COLS, ROWS } from '../src/engine/levels.js';
+
+// Lite hjelpebrett: lager tilstand direkte fra tekst
+function mk(map, extra = {}) {
+  const cols = map[0].length;
+  const { grid, px, py } = parseLevel(map, cols, map.length);
+  return { grid, px, py, gold: 0, required: 99, score: 0, pushTicks: 0,
+    playerAlive: true, exited: false, events: 0, ...extra };
+}
+const at = (s, x, y) => s.grid.type[y * s.grid.cols + x];
+const fl = (s, x, y) => s.grid.flags[y * s.grid.cols + x];
+
+test('alle brett har riktig størrelse og nok gull', () => {
+  for (const lv of LEVELS) {
+    assert.equal(lv.map.length, ROWS, lv.name);
+    lv.map.forEach((r, y) => assert.equal(r.length, COLS, `${lv.name} rad ${y}: ${r.length}`));
+    const gold = lv.map.join('').split('*').length - 1;
+    assert.ok(gold >= lv.required, `${lv.name}: ${gold} gull < krav ${lv.required}`);
+  }
+});
+
+test('stein faller ett hakk per tick og blir merket som fallende', () => {
+  const s = mk(['#####', '#Po #', '#   #', '#   #', '#####']);
+  stepPhysics(s, DIR_NONE);
+  assert.equal(at(s, 2, 2), T_ROCK);
+  assert.equal(at(s, 2, 1), T_EMPTY);
+  assert.ok(fl(s, 2, 2) & F_FALLING);
+  stepPhysics(s, DIR_NONE);
+  assert.equal(at(s, 2, 3), T_ROCK);   // ikke to hakk i én tick
+  stepPhysics(s, DIR_NONE);
+  assert.equal(at(s, 2, 3), T_ROCK);   // ligger på stål
+  assert.equal(fl(s, 2, 3) & F_FALLING, 0);
+});
+
+test('stein i ro skader ikke spiller under', () => {
+  const s = mk(['#####', '# o #', '# P #', '#...#', '#####']);
+  for (let i = 0; i < 5; i++) stepPhysics(s, DIR_NONE);
+  assert.ok(s.playerAlive);
+  assert.equal(at(s, 2, 2), T_PLAYER);
+});
+
+test('fallende stein knuser spiller', () => {
+  const s = mk(['#####', '# o #', '#   #', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_NONE); // stein faller til rad 2
+  stepPhysics(s, DIR_NONE); // treffer spiller
+  assert.equal(s.playerAlive, false);
+  assert.equal(at(s, 2, 3), T_EXPLODE);
+});
+
+test('spiller som går bort fra under en stein, unnslipper (spiller skannes først)', () => {
+  const s = mk(['#####', '# o #', '# P #', '#. .#', '#####']);
+  stepPhysics(s, DIR_LEFT);
+  assert.equal(at(s, 1, 2), T_PLAYER);
+  assert.equal(at(s, 2, 2), T_ROCK);   // steinen falt inn i ledig plass
+  assert.ok(s.playerAlive);
+});
+
+test('grave rett ned under stein dreper hvis man stopper', () => {
+  const s = mk(['#####', '# o #', '# P #', '# . #', '# . #', '#####']);
+  stepPhysics(s, DIR_DOWN);  // spiller ned, stein følger og blir fallende
+  assert.ok(fl(s, 2, 2) & F_FALLING);
+  stepPhysics(s, DIR_NONE);  // spiller står – knust
+  assert.equal(s.playerAlive, false);
+});
+
+test('stein ruller av stein/vegg til venstre først, så høyre', () => {
+  const s = mk(['#######', '#  o  #', '#  W  #', '#P....#', '#######']);
+  stepPhysics(s, DIR_NONE);
+  assert.equal(at(s, 2, 1), T_ROCK);
+  assert.ok(fl(s, 2, 1) & F_FALLING);
+  const r = mk(['#######', '# .o  #', '# .W  #', '#P....#', '#######']);
+  stepPhysics(r, DIR_NONE);
+  assert.equal(at(r, 4, 1), T_ROCK);
+});
+
+test('ruller mot høyre flyttes ikke to ganger i samme tick', () => {
+  // Uten F_MOVED ville steinen rullet til x=3 og så falt videre i samme skann.
+  const s = mk(['######', '#.o  #', '#.o  #', '#.W .#', '#P...#', '######']);
+  stepPhysics(s, DIR_NONE);
+  assert.equal(at(s, 3, 2), T_ROCK);   // rullet ett hakk til høyre
+  assert.equal(at(s, 3, 3), T_EMPTY);  // men falt IKKE videre i samme tick
+  stepPhysics(s, DIR_NONE);
+  assert.equal(at(s, 3, 3), T_ROCK);   // faller først neste tick
+});
+
+test('stein på jord eller flat stål ruller ikke', () => {
+  const s = mk(['#######', '#  o  #', '#  .  #', '#P....#', '#######']);
+  stepPhysics(s, DIR_NONE);
+  assert.equal(at(s, 3, 1), T_ROCK);
+});
+
+test('stabel faller samlet når underlaget forsvinner', () => {
+  const s = mk(['#####', '# o #', '# o #', '# o #', '#   #', '#   #', '#P..#', '#####']);
+  stepPhysics(s, DIR_NONE);
+  assert.equal(at(s, 2, 2), T_ROCK);
+  assert.equal(at(s, 2, 3), T_ROCK);
+  assert.equal(at(s, 2, 4), T_ROCK);
+  assert.equal(at(s, 2, 1), T_EMPTY);
+});
+
+test('dytting: krever forsinkelse, bare sidelengs, bare inn i tom celle', () => {
+  const s = mk(['#######', '#Po   #', '#.....#', '#######']);
+  stepPhysics(s, DIR_RIGHT);
+  assert.equal(at(s, 2, 1), T_ROCK);   // første tick: presser
+  stepPhysics(s, DIR_RIGHT);
+  assert.equal(at(s, 3, 1), T_ROCK);   // andre tick: flytter
+  assert.equal(at(s, 2, 1), T_PLAYER);
+  const b = mk(['#######', '#Poo  #', '#.....#', '#######']);
+  for (let i = 0; i < 4; i++) stepPhysics(b, DIR_RIGHT);
+  assert.equal(at(b, 1, 1), T_PLAYER); // to steiner kan ikke dyttes
+  const u = mk(['####', '# o#', '# P#', '#..#', '####']);
+  for (let i = 0; i < 4; i++) stepPhysics(u, DIR_UP);
+  assert.equal(at(u, 2, 2), T_PLAYER); // aldri oppover
+});
+
+test('gull samles og utgang åpner ved nok gull', () => {
+  const g = createGame([{ name: 't', time: 10, required: 1,
+    map: ['######', '#P*X.#', '#....#', '######'] }]);
+  tick(g, DIR_RIGHT);
+  assert.equal(g.gold, 1);
+  tick(g, DIR_RIGHT);
+  assert.equal(g.state, S_LEVEL_DONE);
+});
+
+test('lukket utgang blokkerer', () => {
+  const g = createGame([{ name: 't', time: 10, required: 1,
+    map: ['#####', '#PX.#', '#...#', '#####'] }]);
+  tick(g, DIR_RIGHT);
+  assert.equal(g.px, 1);
+});
+
+test('tiden går ut gir dødstilstand', () => {
+  const g = createGame([{ name: 't', time: 1, required: 1,
+    map: ['#####', '#PX*#', '#...#', '#####'] }]);
+  for (let i = 0; i < 7; i++) tick(g, DIR_NONE);
+  assert.equal(g.state, S_DYING);
+});
+
+test('fallende gull knuser også', () => {
+  const s = mk(['#####', '# * #', '#   #', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_NONE);
+  stepPhysics(s, DIR_NONE);
+  assert.equal(s.playerAlive, false);
+  assert.notEqual(at(s, 2, 2), T_GOLD);
+});
+
+test('determinisme: samme input gir samme brett', () => {
+  const seq = [4, 4, 2, 2, 2, 3, 0, 0, 2, 4, 4, 4, 1, 0, 2, 2, 4, 4];
+  const run = () => { const g = createGame(); for (const d of seq) tick(g, d); return Array.from(g.grid.type).join(''); };
+  assert.equal(run(), run());
+});

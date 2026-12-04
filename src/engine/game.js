@@ -1,0 +1,131 @@
+// Gold Digger – spilltilstand og regler rundt fysikken (liv, tid, poeng, brettbytte)
+// Fortsatt ren logikk: ingen DOM, ingen klokke. Kalleren bestemmer når tick() kjøres.
+
+import {
+  TICK_RATE, DEATH_DELAY_TICKS, EXIT_DELAY_TICKS, SCORE_TIME_BONUS, DIR_NONE,
+  S_PLAYING, S_DYING, S_LEVEL_DONE, S_GAME_OVER, S_WON, T_PLAYER, T_EXIT,
+} from './constants.js';
+import { parseLevel, countType } from './grid.js';
+import { stepPhysics, EV_EXPLODE } from './physics.js';
+import { LEVELS, COLS, ROWS } from './levels.js';
+
+export const START_LIVES = 3;
+
+export function createGame(levels = LEVELS) {
+  const s = {
+    levels,
+    levelIndex: 0,
+    lives: START_LIVES,
+    score: 0,
+    levelStartScore: 0,
+    grid: null,
+    px: 0, py: 0,
+    gold: 0, required: 0, goldTotal: 0,
+    timeTicks: 0,
+    tickCount: 0,
+    pushTicks: 0,
+    playerAlive: true,
+    exited: false,
+    state: S_PLAYING,
+    stateTicks: 0,     // nedtelling for pauser (død / brett ferdig)
+    deathReason: '',
+    events: 0,
+  };
+  loadLevel(s, 0);
+  return s;
+}
+
+export function loadLevel(s, index) {
+  const lv = s.levels[index];
+  const { grid, px, py } = parseLevel(lv.map, COLS, ROWS);
+  if (countType(grid, T_PLAYER) !== 1) throw new Error('Brettet må ha nøyaktig én spiller');
+  if (countType(grid, T_EXIT) < 1) throw new Error('Brettet mangler utgang');
+  s.levelIndex = index;
+  s.grid = grid;
+  s.px = px; s.py = py;
+  s.gold = 0;
+  s.required = lv.required;
+  s.goldTotal = countType(grid, 3);
+  s.timeTicks = lv.time * TICK_RATE;
+  s.tickCount = 0;
+  s.pushTicks = 0;
+  s.playerAlive = true;
+  s.exited = false;
+  s.state = S_PLAYING;
+  s.stateTicks = 0;
+  s.deathReason = '';
+  s.levelStartScore = s.score;
+}
+
+export function isExitOpen(s) {
+  return s.gold >= s.required;
+}
+
+export function secondsLeft(s) {
+  return Math.ceil(s.timeTicks / TICK_RATE);
+}
+
+function loseLife(s, reason) {
+  s.state = S_DYING;
+  s.stateTicks = DEATH_DELAY_TICKS;
+  s.deathReason = reason;
+}
+
+/**
+ * Kjør én tick av hele spillet.
+ * @param {number} dir  DIR_* for denne ticken
+ */
+export function tick(s, dir) {
+  if (s.state === S_GAME_OVER || s.state === S_WON) return;
+
+  // Brettet ferdig: tell ned og gå videre
+  if (s.state === S_LEVEL_DONE) {
+    if (--s.stateTicks <= 0) {
+      if (s.levelIndex + 1 < s.levels.length) loadLevel(s, s.levelIndex + 1);
+      else s.state = S_WON;
+    }
+    return;
+  }
+
+  // Verden fortsetter å leve (steiner faller, eksplosjoner brenner ut) også mens spilleren er død.
+  const input = s.state === S_PLAYING ? dir : DIR_NONE;
+  stepPhysics(s, input);
+  s.tickCount++;
+
+  if (s.state === S_PLAYING) {
+    if (!s.playerAlive) {
+      loseLife(s, 'Knust!');
+    } else if (s.exited) {
+      const bonus = secondsLeft(s) * SCORE_TIME_BONUS;
+      s.score += bonus;
+      s.state = S_LEVEL_DONE;
+      s.stateTicks = EXIT_DELAY_TICKS;
+    } else if (--s.timeTicks <= 0) {
+      s.timeTicks = 0;
+      loseLife(s, 'Tiden er ute!');
+    }
+    return;
+  }
+
+  if (s.state === S_DYING) {
+    if (--s.stateTicks <= 0) {
+      s.lives--;
+      if (s.lives <= 0) {
+        s.state = S_GAME_OVER;
+      } else {
+        s.score = s.levelStartScore; // poeng fra et mislykket forsøk teller ikke
+        loadLevel(s, s.levelIndex);
+      }
+    }
+  }
+}
+
+export function restartGame(s) {
+  s.lives = START_LIVES;
+  s.score = 0;
+  loadLevel(s, 0);
+}
+
+export function hadExplosion(s) {
+  return (s.events & EV_EXPLODE) !== 0;
+}
