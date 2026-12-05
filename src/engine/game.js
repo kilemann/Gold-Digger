@@ -32,6 +32,11 @@ export function createGame(levels = LEVELS) {
     events: 0,
     act: 0,          // A_* – hva spilleren gjorde sist tick (til animasjon)
     actDir: 0,
+    gravity: false,  // tyngdekraft på spilleren (per brett: playerGravity)
+    climbing: false, // står på stige i egen gravd sjakt
+    hang: 0,         // ticks igjen i lufta etter hopp
+    playerFalling: false,
+    fallRows: 0,
   };
   loadLevel(s, 0);
   return s;
@@ -51,6 +56,11 @@ export function loadLevel(s, index) {
   s.timeTicks = lv.time * TICK_RATE;
   s.tickCount = 0;
   s.pushTicks = 0;
+  s.gravity = !!lv.playerGravity;
+  s.climbing = false;
+  s.hang = 0;
+  s.playerFalling = false;
+  s.fallRows = 0;
   s.playerAlive = true;
   s.exited = false;
   s.state = S_PLAYING;
@@ -120,6 +130,11 @@ export function tick(s, dir) {
       }
     }
   }
+}
+
+/** Gi opp brettet (f.eks. hvis man har gravd seg inn i en blindvei): koster ett liv. */
+export function giveUp(s) {
+  if (s.state === S_PLAYING) loseLife(s, 'Ga opp');
 }
 
 export function restartGame(s) {

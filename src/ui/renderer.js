@@ -5,14 +5,17 @@
 import {
   T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE,
   F_FALLING, F_MOVED, EXPLODE_TICKS, TICK_RATE, SCORE_GOLD,
-  A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, DIR_LEFT, DIR_RIGHT, DX, DY,
+  A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, A_FALL, A_JUMP, A_HANG, A_CLIMB,
+  DIR_LEFT, DIR_RIGHT, DX, DY,
 } from '../engine/constants.js';
 import { isExitOpen } from '../engine/game.js';
 import { drawMiner } from './miner.js';
 
 const TICK_MS = 1000 / TICK_RATE;
 // Varighet på animasjoner (ms). Hakk og skritt varer én tick, så de gjentas jevnt når man holder inne.
-const DUR = { [A_WALK]: TICK_MS, [A_DIG]: TICK_MS * 1.05, [A_PUSH]: TICK_MS, [A_STRAIN]: TICK_MS };
+const DUR = { [A_WALK]: TICK_MS, [A_DIG]: TICK_MS * 1.05, [A_PUSH]: TICK_MS, [A_STRAIN]: TICK_MS,
+  [A_FALL]: TICK_MS, [A_JUMP]: TICK_MS, [A_HANG]: TICK_MS, [A_CLIMB]: TICK_MS };
+const CHUTE_MS = 220; // fallskjermen folder seg ut
 const POCKET_MS = 520;
 
 const MIN_TILE = 22; // CSS-piksler – under dette scroller kameraet i stedet for å krympe
@@ -129,7 +132,7 @@ export function createRenderer(canvas) {
   };
 
   // ---------- Animasjonstilstand (kun UI) ----------
-  const anim = { act: A_NONE, dir: 0, t0: 0, face: 1, step: false, pocketT0: -1e9 };
+  const anim = { act: A_NONE, dir: 0, t0: 0, face: 1, step: false, pocketT0: -1e9, chuteT0: -1e9 };
   let fx = [];   // partikler: jordsmuler, gullglimt, poeng-tekst (i rutenett-koordinater)
 
   /** Kalles av main etter hver tick, så animasjonen følger det motoren faktisk gjorde. */
@@ -141,6 +144,8 @@ export function createRenderer(canvas) {
       if (anim.act === A_STRAIN) anim.act = A_NONE;
       return;
     }
+    if (act === A_FALL && state.fallRows === 2) anim.chuteT0 = now; // fallskjerm ut etter 1 rute fritt fall
+    if (act === A_HANG && anim.act === A_HANG) return;             // fortsett samme heng
     anim.act = act === A_GOLD ? A_WALK : act;
     anim.dir = state.actDir;
     anim.t0 = now;
@@ -179,9 +184,14 @@ export function createRenderer(canvas) {
       if (act !== A_STRAIN) act = A_NONE;
       p = 1;
     }
+    // Tilstander som varer over flere ticks styres av motoren, ikke av klokka
+    if (state.playerFalling) act = A_FALL;
+    else if (state.hang > 0 && act !== A_JUMP) act = A_HANG;
+    let chute = 0;
+    if (state.playerFalling && state.fallRows >= 2) chute = Math.min(1, (now - anim.chuteT0) / CHUTE_MS);
     const pk = (now - anim.pocketT0) / POCKET_MS;
     return { face: anim.face, act, dir: anim.dir, p, t: now, stepSide: anim.step,
-      pocketP: pk >= 0 && pk <= 1 ? pk : -1, golds: state.gold };
+      pocketP: pk >= 0 && pk <= 1 ? pk : -1, golds: state.gold, climb: state.climbing, chute };
   }
 
   function drawFx(ox, oy, now, state) {
@@ -231,7 +241,27 @@ export function createRenderer(canvas) {
     fx = keep.length > 200 ? keep.slice(-200) : keep;
   }
 
-  function resetFx() { fx = []; anim.act = A_NONE; anim.pocketT0 = -1e9; }
+  // Stigen: fra spilleren og ned gjennom egen sjakt til første ikke-tomme celle
+  function drawLadder(ox, oy, state) {
+    const { cols, rows, type } = state.grid;
+    let y1 = state.py;
+    while (y1 + 1 < rows && type[(y1 + 1) * cols + state.px] === T_EMPTY) y1++;
+    const x = ox + state.px * tile;
+    const top = oy + state.py * tile + tile * 0.05;
+    const bot = oy + (y1 + 1) * tile;
+    const rail = Math.max(2, tile * 0.09);
+    ctx.fillStyle = '#6b4423';
+    ctx.fillRect(x + tile * 0.2, top, rail, bot - top);
+    ctx.fillRect(x + tile * 0.8 - rail, top, rail, bot - top);
+    ctx.fillStyle = '#a8763e';
+    for (let y = bot - tile * 0.15; y > top; y -= tile * 0.28) {
+      ctx.fillRect(x + tile * 0.2, y, tile * 0.6, Math.max(1.5, tile * 0.07));
+    }
+    ctx.fillStyle = 'rgba(255,220,160,.25)';
+    ctx.fillRect(x + tile * 0.2, top, Math.max(1, rail * 0.4), bot - top);
+  }
+
+  function resetFx() { fx = []; anim.act = A_NONE; anim.pocketT0 = -1e9; anim.chuteT0 = -1e9; }
 
   // ---------- Tegning per frame ----------
   function draw(state, opts) {
@@ -302,6 +332,7 @@ export function createRenderer(canvas) {
     // Eget lag: spilleren og effekter over alle fliser
     const now = opts.now;
     if (state.playerAlive && !state.exited && type[state.py * cols + state.px] === T_PLAYER) {
+      if (state.climbing) drawLadder(ox, oy, state);
       drawMiner(ctx, ox + state.px * tile, oy + state.py * tile, tile, playerPose(state, now));
     }
     drawFx(ox, oy, now, state);

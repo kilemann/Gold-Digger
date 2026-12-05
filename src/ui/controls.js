@@ -41,7 +41,7 @@ export function createControls({ pad, onAction }) {
       return;
     }
     if (e.code === 'Space' || e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); onAction('pause'); }
-    else if (e.code === 'KeyR') onAction('restart');
+    else if (e.code === 'KeyR' || e.code === 'KeyG') onAction('restart');
     else if (e.code === 'KeyF') onAction('debug');
     else if (e.code === 'Enter') onAction('any');
   });

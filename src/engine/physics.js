@@ -23,8 +23,8 @@
 import {
   T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE,
   F_FALLING, F_MOVED, DIR_NONE, DIR_UP, DX, DY,
-  PUSH_DELAY, EXPLODE_TICKS, SCORE_GOLD,
-  A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED,
+  PUSH_DELAY, EXPLODE_TICKS, SCORE_GOLD, JUMP_HANG_TICKS, DIR_LEFT, DIR_RIGHT, DIR_DOWN,
+  A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, A_FALL, A_JUMP, A_HANG, A_CLIMB,
 } from './constants.js';
 import { getType, moveCell, setCell } from './grid.js';
 
@@ -70,7 +70,10 @@ function updateFaller(s, x, y, i) {
   }
 
   // 2) Knusing – KUN hvis objektet allerede var i fall (stillestående stein skader ikke)
+  //    og spilleren IKKE selv er i fall (en stein som følger etter deg ned en sjakt
+  //    knuser deg først hvis du blir stående når du lander).
   if ((g.flags[i] & F_FALLING) && below === T_PLAYER) {
+    if (s.playerFalling) return; // beholder F_FALLING, venter på at spilleren faller videre
     explode(s, x, y + 1);
     return;
   }
@@ -103,9 +106,58 @@ function movePlayer(s, from, to, nx, ny) {
   s.py = ny;
 }
 
+// ---------- Spiller ----------
+// Med tyngdekraft (s.gravity) gjelder i tillegg:
+//  - Står spilleren over tom celle og ikke er på stigen, faller han 1 rute per tick.
+//    Ingen styring i fall. Fallskjerm: fall er aldri dødelig.
+//  - Opp i tom celle = hopp: 1 rute opp, så henger han JUMP_HANG_TICKS ticks.
+//    I den tiden kan han gå sidelengs inn på en kant, eller slippe med NED.
+//  - Opp i jord/gull = grav oppover og klatre på stige (s.climbing): ingen fall.
+//    Ned i tom celle mens han står på stigen = klatre ned. Stigen forsvinner ved
+//    all bevegelse sidelengs, og ved graving ned i jord/gull.
+//  - Dytting krever fast grunn under føttene (ikke stige, ikke i lufta).
 function updatePlayer(s, x, y, i, dir) {
   const g = s.grid;
-  if (dir === DIR_NONE || !s.playerAlive) {
+  if (!s.playerAlive) return;
+
+  if (s.gravity) {
+    if (s.hang > 0) {
+      s.hang--;
+      if (dir === DIR_LEFT || dir === DIR_RIGHT) {
+        s.hang = 0;
+        playerAction(s, x, y, i, dir, false);
+        return;
+      }
+      if (dir !== DIR_DOWN) { // hold deg oppe (OPP ignoreres – maks 1 rute hopp)
+        s.act = A_HANG;
+        s.actDir = dir;
+        s.pushTicks = 0;
+        return;
+      }
+      s.hang = 0; // NED = slipp, fall under
+    }
+    const supported = getType(g, x, y + 1) !== T_EMPTY;
+    if (!supported && !s.climbing) {
+      const to = i + g.cols;
+      movePlayer(s, i, to, x, y + 1);
+      s.playerFalling = true;
+      s.fallRows++;
+      s.pushTicks = 0;
+      s.act = A_FALL;
+      s.actDir = DIR_DOWN;
+      return;
+    }
+    s.playerFalling = false;
+    s.fallRows = 0;
+    playerAction(s, x, y, i, dir, supported);
+    return;
+  }
+  playerAction(s, x, y, i, dir, true);
+}
+
+function playerAction(s, x, y, i, dir, supported) {
+  const g = s.grid;
+  if (dir === DIR_NONE) {
     s.pushTicks = 0;
     return;
   }
@@ -146,16 +198,19 @@ function updatePlayer(s, x, y, i, dir) {
         s.exited = true;
         s.events |= EV_EXIT;
         s.act = A_WALK;
+        s.climbing = false;
       }
-      break;
+      return;
     case T_ROCK: {
       // Dytting: bare sidelengs, bare stein i ro, bare inn i tom celle,
       // og steinen må ha noe under seg (ellers skal den falle, ikke dyttes).
-      if (dir === DIR_UP || dy !== 0) { s.pushTicks = 0; break; }
+      // Med tyngdekraft må også spilleren stå på fast grunn.
+      if (dy !== 0) { s.pushTicks = 0; break; }
       const bx = nx + dx;
       const ok = !(g.flags[to] & F_FALLING)
         && getType(g, bx, ny) === T_EMPTY
-        && getType(g, nx, ny + 1) !== T_EMPTY;
+        && getType(g, nx, ny + 1) !== T_EMPTY
+        && (!s.gravity || (supported && !s.climbing));
       if (!ok) { s.pushTicks = 0; break; }
       s.pushTicks++;
       s.act = A_STRAIN;
@@ -172,6 +227,25 @@ function updatePlayer(s, x, y, i, dir) {
     }
     default:
       break; // vegg, stål, eksplosjon: blokkert
+  }
+
+  // Tyngdekraft: hopp, stige og hva som skjer med stigen etter bevegelsen
+  if (s.gravity && (s.px !== x || s.py !== y)) {
+    if (dy === 0) {
+      s.climbing = false;                       // sidelengs: stigen forsvinner
+    } else if (dy < 0) {
+      if (t === T_EMPTY) {                      // hopp
+        s.climbing = false;
+        s.hang = JUMP_HANG_TICKS;
+        s.act = A_JUMP;
+      } else {
+        s.climbing = true;                      // gravde seg opp: står på stige
+      }
+    } else if (t === T_EMPTY) {
+      s.act = A_CLIMB;                          // klatrer ned egen stige
+    } else {
+      s.climbing = false;                       // gravde ned: stigen er slutt
+    }
   }
 }
 

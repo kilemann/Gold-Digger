@@ -3,7 +3,7 @@
 // Koordinater er i en 32×32-boks, figuren ser mot HØYRE; venstre speiles.
 // Ren UI-kode: leser en "pose", rører aldri spilltilstanden.
 
-import { A_WALK, A_DIG, A_PUSH, A_STRAIN, DIR_UP, DIR_DOWN } from '../engine/constants.js';
+import { A_WALK, A_DIG, A_PUSH, A_STRAIN, A_FALL, A_JUMP, A_HANG, A_CLIMB, DIR_UP, DIR_DOWN } from '../engine/constants.js';
 
 const C = {
   hat: '#f2b705', hatDark: '#b8860b', hatHi: '#ffe27a',
@@ -16,7 +16,38 @@ const C = {
   glove: '#8a5a2b',
   handle: '#9c6b3c', handleDark: '#6b4423',
   steel: '#c9ced6', steelDark: '#7d8694',
+  chuteA: '#e8442e', chuteB: '#f4efe6', chuteLine: '#d8cfc0',
 };
+
+function parachute(g, open, t) {
+  // Kalott over hodet med snorer ned til skuldrene. open: 0..1 (folder seg ut)
+  const w = 8 + 22 * open;
+  const top = -6 - 16 * open;
+  const cx = 16;
+  g.save();
+  g.translate(16, 12); g.rotate(Math.sin(t / 320) * 0.07 * open); g.translate(-16, -12);
+  g.strokeStyle = C.chuteLine; g.lineWidth = 0.6;
+  g.beginPath();
+  g.moveTo(cx - w / 2, top + 6); g.lineTo(12, 14);
+  g.moveTo(cx - w / 6, top + 6.5); g.lineTo(12.5, 14);
+  g.moveTo(cx + w / 6, top + 6.5); g.lineTo(18.5, 14);
+  g.moveTo(cx + w / 2, top + 6); g.lineTo(19, 14);
+  g.stroke();
+  // kalott i striper
+  const seg = 5;
+  for (let k = 0; k < seg; k++) {
+    const a0 = Math.PI + (k / seg) * Math.PI;
+    const a1 = Math.PI + ((k + 1) / seg) * Math.PI;
+    g.fillStyle = k % 2 ? C.chuteB : C.chuteA;
+    g.beginPath(); g.moveTo(cx, top + 6);
+    g.ellipse(cx, top + 6, w / 2, 7 * (0.4 + 0.6 * open), 0, a0, a1);
+    g.closePath(); g.fill();
+  }
+  // bølget underkant
+  g.fillStyle = 'rgba(0,0,0,.18)';
+  g.beginPath(); g.ellipse(cx, top + 6, w / 2, 1.2, 0, 0, Math.PI); g.fill();
+  g.restore();
+}
 
 const ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -80,6 +111,8 @@ function arm(g, sx, sy, ang, len, color) {
  *   t       tid i ms (pust, blunk, lykteflimmer)
  *   pocketP 0..1 mens gull legges i lomma, ellers -1
  *   golds   antall gull samlet (lomma buler litt)
+ *   climb   står på stige (graving oppover)
+ *   chute   0..1 fallskjerm åpen
  */
 export function drawMiner(g, x, y, size, P) {
   const s = size / 32;
@@ -100,6 +133,13 @@ export function drawMiner(g, x, y, size, P) {
   }
   if (P.act === A_PUSH || P.act === A_STRAIN) lean = 12;
   if (P.act === A_STRAIN) shake = Math.sin(P.t / 18) * 0.35;
+  let tuck = 0; // løfter støvlene (hopp/heng)
+  if (P.act === A_JUMP) tuck = 2.5 * Math.sin(Math.min(1, P.p) * Math.PI) + 1;
+  if (P.act === A_HANG) tuck = 1.5;
+  if (P.act === A_FALL) { stride = Math.sin(P.t / 160) * 0.5; bob = 0; }
+  if (P.act === A_CLIMB || (P.climb && P.act === A_DIG)) { stride = Math.sin(P.p * Math.PI) * (P.stepSide ? 1 : -1); }
+
+  if (P.chute > 0) parachute(g, P.chute, P.t);
 
   // ---- lyskjegle fra hjelmlykta (tegnes først, bak figuren) ----
   const flick = 0.85 + Math.sin(P.t / 90) * 0.06 + Math.sin(P.t / 37) * 0.04;
@@ -114,12 +154,14 @@ export function drawMiner(g, x, y, size, P) {
   g.translate(shake, 0);
   const legL = stride * 2.2;
   const legR = -stride * 2.2;
-  g.fillStyle = C.denimDark; g.fillRect(11.5 + legL * 0.4, 21 + bob, 4, 7);
-  g.fillStyle = C.denim; g.fillRect(16.5 + legR * 0.4, 21 + bob, 4, 7);
+  const legH = 7 - tuck;
+  const footY = 27.2 - tuck;
+  g.fillStyle = C.denimDark; g.fillRect(11.5 + legL * 0.4, 21 + bob, 4, legH);
+  g.fillStyle = C.denim; g.fillRect(16.5 + legR * 0.4, 21 + bob, 4, legH);
   g.fillStyle = C.boot;
-  g.beginPath(); g.roundRect(10.5 + legL, 27.2, 6, 4, [1.5, 2.5, 1, 1]); g.fill();
-  g.beginPath(); g.roundRect(15.5 + legR, 27.2, 6.5, 4, [1.5, 2.5, 1, 1]); g.fill();
-  g.fillStyle = C.bootHi; g.fillRect(16 + legR, 27.6, 4, 0.9);
+  g.beginPath(); g.roundRect(10.5 + legL, footY, 6, 4, [1.5, 2.5, 1, 1]); g.fill();
+  g.beginPath(); g.roundRect(15.5 + legR, footY, 6.5, 4, [1.5, 2.5, 1, 1]); g.fill();
+  g.fillStyle = C.bootHi; g.fillRect(16 + legR, footY + 0.4, 4, 0.9);
 
   // ---- overkropp (kan lene seg fram ved dytting) ----
   g.translate(16, 22 + bob);
@@ -129,6 +171,9 @@ export function drawMiner(g, x, y, size, P) {
   // bakre arm (fri arm): mot lomma ved gull, framover ved dytting
   let freeAng = 100 * D;
   if (P.act === A_PUSH || P.act === A_STRAIN) freeAng = 5 * D;
+  if (P.climb) freeAng = (-95 + Math.sin(P.p * Math.PI) * 15) * D;   // griper stigen
+  if (P.act === A_FALL) freeAng = -112 * D;                          // holder i fallskjermsnorene
+  if (P.act === A_JUMP || P.act === A_HANG) freeAng = -100 * D;      // strekker seg opp
   if (P.pocketP >= 0) {
     const k = P.pocketP < 0.5 ? ease(P.pocketP / 0.5) : 1 - ease((P.pocketP - 0.5) / 0.5);
     freeAng = lerp(100, 48, k) * D;
@@ -202,6 +247,12 @@ export function drawMiner(g, x, y, size, P) {
     a = sw.a * D; h = sw.h * D;
   } else if (P.act === A_PUSH || P.act === A_STRAIN) {
     a = -2 * D; h = 105 * D; // begge hender mot steinen, hakka henger ned
+  } else if (P.act === A_FALL) {
+    a = -75 * D; h = 100 * D; // hånda i snorene, hakka dingler
+  } else if (P.act === A_JUMP || P.act === A_HANG) {
+    a = -45 * D; h = -115 * D;
+  } else if (P.climb) {
+    a = -60 * D; h = -100 * D; // klar til å hakke oppover
   }
   const [hx, hy] = arm(g, 18.5, 14, a, 6, C.shirt);
   pickaxe(g, hx, hy, h);

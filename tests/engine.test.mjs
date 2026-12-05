@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import {
   T_EMPTY, T_ROCK, T_GOLD, T_PLAYER, T_EXPLODE, F_FALLING,
   DIR_NONE, DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN, S_DYING, S_LEVEL_DONE,
-  A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED,
+  A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, A_FALL, A_JUMP, A_HANG, A_CLIMB,
+  JUMP_HANG_TICKS,
 } from '../src/engine/constants.js';
 import { parseLevel } from '../src/engine/grid.js';
 import { stepPhysics } from '../src/engine/physics.js';
-import { createGame, tick } from '../src/engine/game.js';
+import { createGame, tick, giveUp } from '../src/engine/game.js';
 import { LEVELS, COLS, ROWS } from '../src/engine/levels.js';
 
 // Lite hjelpebrett: lager tilstand direkte fra tekst
@@ -171,4 +172,138 @@ test('motoren melder spillerens handling hver tick (til animasjon)', () => {
   stepPhysics(s, DIR_RIGHT); assert.equal(s.act, A_PUSH);
   stepPhysics(s, DIR_NONE);  assert.equal(s.act, A_NONE);
   stepPhysics(s, DIR_UP);    assert.equal(s.act, A_BLOCKED);
+});
+
+/* ---------------- 0.3.0: tyngdekraft på spilleren ---------------- */
+// Hjelper med tyngdekraft påslått
+const mkG = (map) => mk(map, { gravity: true, climbing: false, hang: 0, playerFalling: false, fallRows: 0 });
+
+test('tyngdekraft: spiller faller 1 rute per tick uten styring, og lander uten skade (fallskjerm)', () => {
+  const s = mkG(['#####', '# P #', '#   #', '#   #', '#   #', '#   #', '#   #', '#...#', '#####']);
+  stepPhysics(s, DIR_LEFT);              // input ignoreres i fall
+  assert.equal(s.px, 2); assert.equal(s.py, 2);
+  assert.equal(s.act, A_FALL); assert.ok(s.playerFalling);
+  for (let k = 0; k < 4; k++) stepPhysics(s, DIR_NONE);
+  assert.equal(s.py, 6); assert.equal(s.fallRows, 5);
+  stepPhysics(s, DIR_NONE);              // lander
+  assert.equal(s.py, 6); assert.ok(s.playerAlive); assert.equal(s.playerFalling, false);
+});
+
+test('tyngdekraft: går man utfor en kant, faller man', () => {
+  const s = mkG(['######', '#P   #', '#.   #', '#....#', '######']);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.px, 2); assert.equal(s.py, 1);
+  stepPhysics(s, DIR_NONE);  assert.equal(s.py, 2); assert.equal(s.act, A_FALL);
+});
+
+test('hopp: 1 rute opp, henger i lufta, faller så tilbake', () => {
+  const s = mkG(['#####', '#   #', '#   #', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_UP);   assert.equal(s.py, 2); assert.equal(s.act, A_JUMP);
+  for (let k = 0; k < JUMP_HANG_TICKS; k++) { stepPhysics(s, DIR_UP); assert.equal(s.py, 2); assert.equal(s.act, A_HANG); }
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 3); assert.equal(s.act, A_FALL);
+});
+
+test('hopp: kan klatre opp ett trinn ved å gå sidelengs mens man henger', () => {
+  const s = mkG(['######', '#    #', '#  . #', '# P. #', '#....#', '######']);
+  stepPhysics(s, DIR_UP);    assert.equal(s.py, 2);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.px, 3); assert.equal(s.py, 2); // gravde inn i kanten
+  stepPhysics(s, DIR_NONE);  assert.equal(s.py, 2);                       // står støtt
+});
+
+test('hopp: maks 1 rute – kommer ikke opp på et trinn som er 2 høyt', () => {
+  const s = mkG(['######', '#  ..#', '#  W #', '# PW #', '#....#', '######']);
+  stepPhysics(s, DIR_UP);
+  stepPhysics(s, DIR_UP); stepPhysics(s, DIR_UP);
+  assert.equal(s.py, 2);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 3);
+});
+
+test('NED mens man henger = slipp med en gang', () => {
+  const s = mkG(['#####', '#   #', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_UP); assert.equal(s.py, 1);
+  stepPhysics(s, DIR_DOWN); assert.equal(s.py, 2); assert.equal(s.act, A_FALL);
+});
+
+test('grave oppover: klatrer på stige og faller ikke', () => {
+  const s = mkG(['#####', '#...#', '#...#', '#...#', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_UP); assert.equal(s.py, 3); assert.equal(s.act, A_DIG); assert.ok(s.climbing);
+  stepPhysics(s, DIR_UP); stepPhysics(s, DIR_UP);
+  assert.equal(s.py, 1);
+  for (let k = 0; k < 5; k++) stepPhysics(s, DIR_NONE);
+  assert.equal(s.py, 1); assert.ok(s.climbing);   // henger trygt på stigen
+});
+
+test('stige: kan klatre ned igjen i egen sjakt', () => {
+  const s = mkG(['#####', '#...#', '#...#', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_UP); stepPhysics(s, DIR_UP);
+  stepPhysics(s, DIR_DOWN); assert.equal(s.py, 2); assert.equal(s.act, A_CLIMB); assert.ok(s.climbing);
+});
+
+test('stige: forsvinner ved graving sidelengs – står støtt hvis det er jord under', () => {
+  const s = mkG(['#####', '#...#', '#...#', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_UP); stepPhysics(s, DIR_UP);   // py = 1
+  stepPhysics(s, DIR_LEFT);
+  assert.equal(s.px, 1); assert.equal(s.climbing, false);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 1);  // jord under (1,2)
+});
+
+test('stige: forsvinner ved bevegelse sidelengs – faller med fallskjerm hvis tomt under', () => {
+  const s = mkG(['######', '#.. .#', '#..  #', '#.P  #', '#....#', '######']);
+  stepPhysics(s, DIR_UP); stepPhysics(s, DIR_UP);   // gravde (2,2) og (2,1)
+  assert.equal(s.py, 1);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.px, 3); assert.equal(s.climbing, false);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 2); assert.equal(s.act, A_FALL);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 3);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 3); assert.ok(s.playerAlive);
+});
+
+test('kan ikke dytte stein fra stigen (ingen fotfeste)', () => {
+  const s = mkG(['#######', '#..o  #', '#.....#', '#.P...#', '#.....#', '#######']);
+  // grav opp til raden med steinen: (2,2), (2,1)
+  stepPhysics(s, DIR_UP); stepPhysics(s, DIR_UP);
+  assert.equal(s.py, 1); assert.ok(s.climbing);
+  for (let k = 0; k < 4; k++) stepPhysics(s, DIR_RIGHT);
+  assert.equal(at(s, 3, 1), T_ROCK); assert.equal(s.px, 2);
+});
+
+test('stein som faller bak spilleren i en sjakt knuser ikke under fallet', () => {
+  const s = mkG(['#####', '# o #', '# P #', '#   #', '#   #', '#   #', '#...#', '#####']);
+  // spilleren står på ... ingenting: faller med en gang, steinen følger etter
+  for (let k = 0; k < 3; k++) { stepPhysics(s, DIR_NONE); assert.ok(s.playerAlive, 'tick ' + k); }
+  assert.equal(s.py, 5); assert.equal(at(s, 2, 4), T_ROCK);
+  assert.ok(fl(s, 2, 4) & F_FALLING);
+});
+
+test('...men knuser hvis spilleren blir stående når han lander', () => {
+  const s = mkG(['#####', '# o #', '# P #', '#   #', '#...#', '#####']);
+  stepPhysics(s, DIR_NONE);                              // faller til rad 3, steinen følger til rad 2
+  assert.ok(s.playerAlive); assert.ok(fl(s, 2, 2) & F_FALLING);
+  stepPhysics(s, DIR_NONE);                              // lander på jord, står stille → knust
+  assert.equal(s.playerAlive, false);
+});
+
+test('...og man slipper unna ved å gå til siden i landings-ticken', () => {
+  const s = mkG(['#####', '# o #', '# P #', '#   #', '#...#', '#####']);
+  stepPhysics(s, DIR_NONE);                              // faller, steinen følger
+  stepPhysics(s, DIR_LEFT);                              // landings-ticken: går unna
+  assert.ok(s.playerAlive); assert.equal(s.px, 1);
+  assert.equal(at(s, 2, 3), T_ROCK);                     // steinen falt ned der han sto
+});
+
+test('uten tyngdekraft (playerGravity: false) virker alt som før', () => {
+  const s = mk(['#####', '# P #', '#   #', '#...#', '#####']);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 1);
+  stepPhysics(s, DIR_UP);   assert.equal(s.py, 1); // stål over
+});
+
+test('gi opp koster ett liv og starter brettet på nytt', () => {
+  const g = createGame([{ name: 't', time: 10, required: 1, playerGravity: true,
+    map: ['#####', '#PX*#', '#...#', '#####'] }]);
+  giveUp(g);
+  assert.equal(g.state, S_DYING);
+  for (let k = 0; k < 20; k++) tick(g, DIR_NONE);
+  assert.equal(g.lives, 2);
+});
+
+test('begge testbrett har tyngdekraft på', () => {
+  for (const lv of LEVELS) assert.equal(lv.playerGravity, true, lv.name);
 });

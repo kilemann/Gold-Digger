@@ -10,9 +10,10 @@ export const ROWS = 22;
 export const LEVELS = [
   {
     name: 'Testbrett 1 – Grunnkurs',
-    hint: 'Grav, dytt steiner i tunnelen, samle gull. Utgangen åpner når kravet er nådd.',
+    hint: 'Grav, hopp og klatr. Grav oppover for å klatre på stige, dytt steiner i tunnelen og samle gull.',
     time: 150,       // sekunder
     required: 8,     // gull før utgangen åpner
+    playerGravity: true, // tyngdekraft på spilleren (hopp 1 rute, stige ved graving opp, fallskjerm)
     map: [
       '########################################',
       '#P...........o.....o.......*...........#',
@@ -43,6 +44,7 @@ export const LEVELS = [
     hint: 'Pyramider, tårn og gull under steiner. Grav forsiktig – alt henger sammen.',
     time: 200,
     required: 20,
+    playerGravity: true,
     map: [
       '########################################',
       '#P.....o.......ooooo........*o*o*......#',
@@ -58,9 +60,9 @@ export const LEVELS = [
       '#.....o.....         ...oo.............#',
       '#.....*................................#',
       '#...................WWWW..WWWW.........#',
-      '#.ooooooooooo.......W        W.....o...#',
-      '#.***********.......W        W.....o...#',
-      '#...................W    *   W.....o...#',
+      '#.ooooooooooo.......W........W.....o...#',
+      '#.***********.......W........W.....o...#',
+      '#...................W....*...W.....o...#',
       '#...................WWWWWWWWWW.....*...#',
       '#......................................#',
       '#.o.o.o.o.o............................#',

@@ -40,5 +40,12 @@ Konsekvenser av bunn-og-opp-skann (bevisste valg):
 - Spilleren skannes før steinen over seg, så du rekker å gå unna en stein som begynner å falle.
 - Graver du rett ned under en stein og stopper, følger steinen etter og knuser deg (klassisk Boulder Dash).
 
+## Tyngdekraft på spilleren (fra 0.3.0)
+Slås på per brett med `playerGravity: true`. Spillerens tilstand ligger i spilltilstanden (`climbing`, `hang`, `playerFalling`, `fallRows`), ikke i cellene – det finnes bare én spiller.
+- Fall 1 rute/tick uten styring, aldri dødelig (fallskjerm).
+- Hopp 1 rute opp i tomrom, heng `JUMP_HANG_TICKS` ticks, sidelengs = opp på kant.
+- Graving oppover gir stige (`climbing`), som forsvinner ved sidelengs bevegelse.
+- Knusing: fallende stein over spiller knuser bare når spilleren ikke selv faller.
+
 ## Amiga-porten
 Motoren er skrevet bevisst «C-aktig»: flate byte-arrayer, bare heltall, ingen allokering i tick, ingen closures i fysikken. `physics.js` kan oversettes nesten linje for linje til C (VBCC/GCC m68k) eller assembler. Brett-teksten blir `dc.b`/`INCBIN`. Renderer og kontroller skrives på nytt for Amiga (blitter + joystick), motoren gjenbrukes.

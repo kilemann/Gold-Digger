@@ -36,7 +36,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <header class="top">
   <button class="ibtn" id="btnInfo" aria-label="Info om spillet">i</button>
   <h1>Gold Digger</h1>
-  <span class="ver" id="ver">v0.2.0</span>
+  <span class="ver" id="ver">v0.3.0</span>
 </header>
 
 <style>
@@ -99,11 +99,11 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
   <div>
     <div class="btns">
       <button id="btnPause">Start</button>
-      <button id="btnRestart">Restart</button>
+      <button id="btnRestart" title="Gi opp brettet – koster ett liv">Gi opp</button>
       <button id="btnLevel">Neste brett</button>
       <button id="btnDebug" aria-pressed="false">Flagg</button>
     </div>
-    <p class="keys">Piler/WASD · Mellomrom pause · R restart · F flagg</p>
+    <p class="keys">Piler/WASD · Mellomrom pause · R gi opp · F flagg</p>
   </div>
   <div class="pad" id="pad" data-dir="" role="group" aria-label="Styrekors">
     <span class="u">▲</span><span class="d">▼</span><span class="l">◀</span><span class="r">▶</span>
@@ -124,7 +124,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 <dialog id="info">
   <div class="dlg">
     <h2>Gold Digger</h2>
-    <p>Versjon <span id="infoVer"></span> – prototype med kjernefysikk og animert gruvearbeider.</p>
+    <p>Versjon <span id="infoVer"></span> – prototype med kjernefysikk, tyngdekraft og animert gruvearbeider.</p>
     <h3>Mål</h3>
     <p>Grav deg fram, samle nok gull til at utgangen åpner (grønn), og kom deg ut før tiden går.</p>
     <h3>Regler</h3>
@@ -134,11 +134,17 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <li>Stein og gull ruller av stein, gull og murvegg (ikke av jord eller stålkant).</li>
       <li>Dytt en stein sidelengs ved å holde mot den et øyeblikk. Aldri oppover.</li>
       <li>Grav aldri rett ned under en stein og stopp – den følger etter.</li>
+      <li><b>Tyngdekraft:</b> står du over tomrom, faller du. Fallskjermen gjør at du aldri dør av fall.</li>
+      <li><b>Hopp:</b> trykk opp i tomrom for å hoppe 1 rute. Gå sidelengs mens du henger for å komme opp på en kant.</li>
+      <li><b>Stige:</b> grav oppover i jord, så klatrer du på en stige og faller ikke. Du kan klatre ned igjen. Stigen forsvinner når du går eller graver sidelengs.</li>
+      <li>En stein som faller etter deg i en sjakt, knuser deg bare hvis du blir stående når du lander.</li>
+      <li>Gravd deg inn i en blindvei? «Gi opp» (R) starter brettet på nytt og koster ett liv.</li>
     </ul>
     <h3>Kontroller</h3>
-    <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = restart, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
+    <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = gi opp brettet, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
     <h3>Endringslogg</h3>
     <ul>
+      <li><b>0.3.0</b> – Tyngdekraft på spilleren: fall med fallskjerm, hopp 1 rute med heng, stige når du graver oppover, «Gi opp»-knapp.</li>
       <li><b>0.2.0</b> – Ny gruvearbeider med hjelmlykt, skjegg, overall og hakke. Han hakker når han graver (jordsmuler spruter), putter gull i lomma (+10 flyter opp), lener seg mot steiner han dytter, går med skritt, puster og blunker.</li>
       <li><b>0.1.0</b> – Første prototype: deterministisk tick-motor (7 ticks/s), fall, rulling, knusing, dytting, gull, utgang, tid, liv, poeng, 2 testbrett, tastatur og touch.</li>
     </ul>

@@ -4,7 +4,7 @@
 import {
   VERSION, TICK_RATE, S_PLAYING, S_DYING, S_LEVEL_DONE, S_GAME_OVER, S_WON,
 } from './engine/constants.js';
-import { createGame, tick, restartGame, loadLevel, isExitOpen, secondsLeft } from './engine/game.js';
+import { createGame, tick, restartGame, loadLevel, isExitOpen, secondsLeft, giveUp } from './engine/game.js';
 import { COLS, ROWS } from './engine/levels.js';
 import { createRenderer } from './ui/renderer.js';
 import { createControls } from './ui/controls.js';
@@ -28,7 +28,14 @@ const controls = createControls({ pad: $('pad'), onAction });
 
 function onAction(a) {
   if (a === 'pause') { setPaused(!paused); return; }
-  if (a === 'restart') { restartGame(game); resetView(); return; }
+  if (a === 'restart') {
+    // Gi opp brettet (koster ett liv) – nyttig hvis man har gravd seg inn i en blindvei.
+    if (game.state === S_PLAYING) {
+      if (paused) setPaused(false);
+      giveUp(game);
+    }
+    return;
+  }
   if (a === 'debug') { debug = !debug; $('btnDebug').setAttribute('aria-pressed', String(debug)); return; }
   if (a === 'any') {
     if (game.state === S_GAME_OVER || game.state === S_WON) { restartGame(game); resetView(); return; }

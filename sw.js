@@ -1,5 +1,5 @@
 // Gold Digger – service worker (offline). Bytt CACHE ved hver versjon.
-const CACHE = 'gold-digger-0.2.0';
+const CACHE = 'gold-digger-0.3.0';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg',
   './src/main.js', './src/engine/constants.js', './src/engine/grid.js', './src/engine/physics.js',
   './src/engine/game.js', './src/engine/levels.js', './src/ui/renderer.js', './src/ui/controls.js', './src/ui/miner.js'];
