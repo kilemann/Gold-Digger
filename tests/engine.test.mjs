@@ -6,7 +6,7 @@ import {
   T_EMPTY, T_ROCK, T_GOLD, T_PLAYER, T_EXPLODE, F_FALLING,
   DIR_NONE, DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN, S_DYING, S_LEVEL_DONE,
   A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, A_FALL, A_JUMP, A_HANG, A_CLIMB,
-  JUMP_HANG_TICKS, STUCK_TICKS, DIR_NONE as NONE,
+  JUMP_HANG_TICKS, JUMP_HEIGHT, STUCK_TICKS, DIR_NONE as NONE,
 } from '../src/engine/constants.js';
 import { parseLevel } from '../src/engine/grid.js';
 import { stepPhysics } from '../src/engine/physics.js';
@@ -177,7 +177,7 @@ test('motoren melder spillerens handling hver tick (til animasjon)', () => {
 
 /* ---------------- 0.3.0: tyngdekraft på spilleren ---------------- */
 // Hjelper med tyngdekraft påslått
-const mkG = (map) => mk(map, { gravity: true, climbing: false, hang: 0, playerFalling: false, fallRows: 0 });
+const mkG = (map) => mk(map, { gravity: true, climbing: false, hang: 0, rise: 0, playerFalling: false, fallRows: 0 });
 
 test('tyngdekraft: spiller faller 1 rute per tick uten styring, og lander uten skade (fallskjerm)', () => {
   const s = mkG(['#####', '# P #', '#   #', '#   #', '#   #', '#   #', '#   #', '#...#', '#####']);
@@ -196,11 +196,20 @@ test('tyngdekraft: går man utfor en kant, faller man', () => {
   stepPhysics(s, DIR_NONE);  assert.equal(s.py, 2); assert.equal(s.act, A_FALL);
 });
 
-test('hopp: 1 rute opp, henger i lufta, faller så tilbake', () => {
-  const s = mkG(['#####', '#   #', '#   #', '# P #', '#...#', '#####']);
-  stepPhysics(s, DIR_UP);   assert.equal(s.py, 2); assert.equal(s.act, A_JUMP);
+test('hopp: stiger 2 ruter, henger i lufta, faller så tilbake', () => {
+  const s = mkG(['#####', '#   #', '#   #', '#   #', '# P #', '#...#', '#####']);
+  assert.equal(JUMP_HEIGHT, 2);
+  stepPhysics(s, DIR_UP);   assert.equal(s.py, 3); assert.equal(s.act, A_JUMP);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 2); assert.equal(s.act, A_JUMP);   // stiger videre av seg selv
   for (let k = 0; k < JUMP_HANG_TICKS; k++) { stepPhysics(s, DIR_UP); assert.equal(s.py, 2); assert.equal(s.act, A_HANG); }
   stepPhysics(s, DIR_NONE); assert.equal(s.py, 3); assert.equal(s.act, A_FALL);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 4);
+});
+
+test('hopp: stopper ved tak og henger der', () => {
+  const s = mkG(['#####', '#...#', '#   #', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_UP);   assert.equal(s.py, 2);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 2); assert.equal(s.act, A_HANG);
 });
 
 test('hopp: kan klatre opp ett trinn ved å gå sidelengs mens man henger', () => {
@@ -210,12 +219,63 @@ test('hopp: kan klatre opp ett trinn ved å gå sidelengs mens man henger', () =
   stepPhysics(s, DIR_NONE);  assert.equal(s.py, 2);                       // står støtt
 });
 
-test('hopp: maks 1 rute – kommer ikke opp på et trinn som er 2 høyt', () => {
-  const s = mkG(['######', '#  ..#', '#  W #', '# PW #', '#....#', '######']);
-  stepPhysics(s, DIR_UP);
+test('hopp: kommer opp på et trinn som er 2 høyt', () => {
+  const s = mkG(['######', '#    #', '#  . #', '#  W #', '# PW #', '#....#', '######']);
+  stepPhysics(s, DIR_UP); stepPhysics(s, DIR_NONE);   // (2,2)
+  assert.equal(s.py, 2);
+  stepPhysics(s, DIR_RIGHT);                          // grav inn i kanten (3,2)
+  assert.equal(s.px, 3); assert.equal(s.py, 2);
+  stepPhysics(s, DIR_NONE); assert.equal(s.py, 2);    // står på muren
+});
+
+test('hopp: kan gå av på 1 rutes høyde mens han fortsatt stiger', () => {
+  const s = mkG(['######', '#    #', '#    #', '#  . #', '# P. #', '#....#', '######']);
+  stepPhysics(s, DIR_UP);    assert.equal(s.py, 3);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.px, 3); assert.equal(s.py, 3);
+  stepPhysics(s, DIR_NONE);  assert.equal(s.py, 3);   // står på jorda i (3,4)
+});
+
+test('hopp: maks 2 ruter – kommer ikke opp på et trinn som er 3 høyt', () => {
+  const s = mkG(['######', '#  ..#', '#  W #', '#  W #', '# PW #', '#....#', '######']);
   stepPhysics(s, DIR_UP); stepPhysics(s, DIR_UP);
+  for (let k = 0; k < JUMP_HANG_TICKS; k++) stepPhysics(s, DIR_UP);
   assert.equal(s.py, 2);
   stepPhysics(s, DIR_NONE); assert.equal(s.py, 3);
+});
+
+test('NED mens han stiger = avbryt hoppet og fall', () => {
+  const s = mkG(['#####', '#   #', '#   #', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_UP);   assert.equal(s.py, 2);
+  stepPhysics(s, DIR_DOWN); assert.equal(s.py, 3); assert.equal(s.act, A_FALL);
+});
+
+test('tom sjakt 2 dyp: kommer seg ut med 2-hopp (fellen fra 0.4.0)', () => {
+  const g = lvl([
+    '#######',
+    '#W...X#',
+    '#W. .*#',
+    '#WW WW#',
+    '#WWPWW#',
+    '#WWWWW#',
+    '#######']);
+  assert.equal(isPlayerStuck(g), false);
+  tick(g, DIR_UP); tick(g, DIR_NONE);          // stiger til (3,2)
+  assert.equal(g.py, 2);
+  tick(g, DIR_LEFT);                           // graver inn i (2,2)
+  assert.equal(g.px, 2); assert.equal(g.py, 2);
+});
+
+test('tom sjakt 3 dyp med glatte vegger: sitter fast', () => {
+  const g = lvl([
+    '#######',
+    '#W...X#',
+    '#W. .*#',
+    '#WW WW#',
+    '#WW WW#',
+    '#WWPWW#',
+    '#WWWWW#',
+    '#######']);
+  assert.equal(isPlayerStuck(g), true);
 });
 
 test('NED mens man henger = slipp med en gang', () => {
@@ -356,10 +416,11 @@ test('ikke fast: jord ved siden av hoppet kan graves fra lufta', () => {
   assert.equal(isPlayerStuck(g), false);
 });
 
-test('fast: jord for høyt oppe (2 ruter over hoppet)', () => {
+test('fast: jord for høyt oppe (3 ruter over hoppet)', () => {
   const g = lvl([
     '########',
     '#WWW.WX#',
+    '#W    W#',
     '#W    W#',
     '#W    W#',
     '#W  P W#',

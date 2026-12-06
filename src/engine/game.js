@@ -36,6 +36,7 @@ export function createGame(levels = LEVELS) {
     gravity: false,  // tyngdekraft på spilleren (per brett: playerGravity)
     climbing: false, // står på stige i egen gravd sjakt
     hang: 0,         // ticks igjen i lufta etter hopp
+    rise: 0,         // ruter igjen å stige i et hopp
     playerFalling: false,
     fallRows: 0,
     stuckTicks: 0,   // hvor lenge spilleren har sittet fast
@@ -61,6 +62,7 @@ export function loadLevel(s, index) {
   s.gravity = !!lv.playerGravity;
   s.climbing = false;
   s.hang = 0;
+  s.rise = 0;
   s.playerFalling = false;
   s.fallRows = 0;
   s.stuckTicks = 0;

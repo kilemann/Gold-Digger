@@ -36,7 +36,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <header class="top">
   <button class="ibtn" id="btnInfo" aria-label="Info om spillet">i</button>
   <h1>Gold Digger</h1>
-  <span class="ver" id="ver">v0.4.0</span>
+  <span class="ver" id="ver">v0.5.0</span>
 </header>
 
 <style>
@@ -139,7 +139,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <li>Dytt en stein sidelengs ved å holde mot den et øyeblikk. Aldri oppover.</li>
       <li>Grav aldri rett ned under en stein og stopp – den følger etter.</li>
       <li><b>Tyngdekraft:</b> står du over tomrom, faller du. Fallskjermen gjør at du aldri dør av fall.</li>
-      <li><b>Hopp:</b> trykk opp i tomrom for å hoppe 1 rute. Gå sidelengs mens du henger for å komme opp på en kant.</li>
+      <li><b>Hopp:</b> trykk opp i tomrom for å hoppe opptil 2 ruter. Gå sidelengs mens du stiger eller henger for å komme opp på en kant.</li>
       <li><b>Stige:</b> grav oppover i jord, så klatrer du på en stige og faller ikke. Du kan klatre ned igjen. Stigen forsvinner når du går eller graver sidelengs.</li>
       <li>En stein som faller etter deg i en sjakt, knuser deg bare hvis du blir stående når du lander.</li>
       <li>Sitter du fast uten noen mulig utvei (ingenting å grave, dytte eller gå ut gjennom), mister du et liv etter 2 sekunder.</li>
@@ -149,6 +149,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = gi opp brettet, +/− (eller knappene oppe til høyre) = zoom, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
     <h3>Endringslogg</h3>
     <ul>
+      <li><b>0.5.0</b> – Hopp opptil 2 ruter, så du kommer deg opp av sjakter du har gravd.</li>
       <li><b>0.4.0</b> – Myk bevegelse for spiller, steiner og gull. Zoom inn/ut (+/−). Spilleren mister et liv når han sitter fast uten utvei.</li>
       <li><b>0.3.0</b> – Tyngdekraft på spilleren: fall med fallskjerm, hopp 1 rute med heng, stige når du graver oppover, «Gi opp»-knapp.</li>
       <li><b>0.2.0</b> – Ny gruvearbeider med hjelmlykt, skjegg, overall og hakke. Han hakker når han graver (jordsmuler spruter), putter gull i lomma (+10 flyter opp), lener seg mot steiner han dytter, går med skritt, puster og blunker.</li>

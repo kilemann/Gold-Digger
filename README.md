@@ -43,7 +43,7 @@ Konsekvenser av bunn-og-opp-skann (bevisste valg):
 ## Tyngdekraft på spilleren (fra 0.3.0)
 Slås på per brett med `playerGravity: true`. Spillerens tilstand ligger i spilltilstanden (`climbing`, `hang`, `playerFalling`, `fallRows`), ikke i cellene – det finnes bare én spiller.
 - Fall 1 rute/tick uten styring, aldri dødelig (fallskjerm).
-- Hopp 1 rute opp i tomrom, heng `JUMP_HANG_TICKS` ticks, sidelengs = opp på kant.
+- Hopp opptil `JUMP_HEIGHT` (2) ruter opp i tomrom, heng `JUMP_HANG_TICKS` ticks, sidelengs = opp på kant.
 - Graving oppover gir stige (`climbing`), som forsvinner ved sidelengs bevegelse.
 - Knusing: fallende stein over spiller knuser bare når spilleren ikke selv faller.
 

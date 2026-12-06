@@ -23,7 +23,7 @@
 import {
   T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE,
   F_FALLING, F_MOVED, DIR_NONE, DIR_UP, DX, DY,
-  PUSH_DELAY, EXPLODE_TICKS, SCORE_GOLD, JUMP_HANG_TICKS, DIR_LEFT, DIR_RIGHT, DIR_DOWN,
+  PUSH_DELAY, EXPLODE_TICKS, SCORE_GOLD, JUMP_HANG_TICKS, JUMP_HEIGHT, DIR_LEFT, DIR_RIGHT, DIR_DOWN,
   A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, A_FALL, A_JUMP, A_HANG, A_CLIMB,
 } from './constants.js';
 import { getType, moveCell, setCell } from './grid.js';
@@ -113,8 +113,9 @@ function movePlayer(s, from, to, nx, ny) {
 // Med tyngdekraft (s.gravity) gjelder i tillegg:
 //  - Står spilleren over tom celle og ikke er på stigen, faller han 1 rute per tick.
 //    Ingen styring i fall. Fallskjerm: fall er aldri dødelig.
-//  - Opp i tom celle = hopp: 1 rute opp, så henger han JUMP_HANG_TICKS ticks.
-//    I den tiden kan han gå sidelengs inn på en kant, eller slippe med NED.
+//  - Opp i tom celle = hopp: stiger 1 rute per tick, opptil JUMP_HEIGHT ruter (stopper
+//    ved tak), og henger så JUMP_HANG_TICKS ticks. Mens han stiger eller henger kan han
+//    gå sidelengs inn på en kant, eller slippe med NED.
 //  - Opp i jord/gull = grav oppover og klatre på stige (s.climbing): ingen fall.
 //    Ned i tom celle mens han står på stigen = klatre ned. Stigen forsvinner ved
 //    all bevegelse sidelengs, og ved graving ned i jord/gull.
@@ -124,6 +125,30 @@ function updatePlayer(s, x, y, i, dir) {
   if (!s.playerAlive) return;
 
   if (s.gravity) {
+    if (s.rise > 0) {
+      // Stiger videre i hoppet
+      if (dir === DIR_LEFT || dir === DIR_RIGHT) {
+        s.rise = 0;
+        playerAction(s, x, y, i, dir, false);
+        return;
+      }
+      if (dir === DIR_DOWN) {
+        s.rise = 0; // slipp – faller under
+      } else {
+        s.rise--;
+        if (getType(g, x, y - 1) === T_EMPTY) {
+          movePlayer(s, i, i - g.cols, x, y - 1);
+          s.act = A_JUMP;
+          s.actDir = DIR_UP;
+          if (s.rise === 0) s.hang = JUMP_HANG_TICKS;
+        } else {
+          s.rise = 0;                 // traff taket: heng her
+          s.hang = JUMP_HANG_TICKS;
+          s.act = A_HANG;
+        }
+        return;
+      }
+    }
     if (s.hang > 0) {
       s.hang--;
       if (dir === DIR_LEFT || dir === DIR_RIGHT) {
@@ -131,7 +156,7 @@ function updatePlayer(s, x, y, i, dir) {
         playerAction(s, x, y, i, dir, false);
         return;
       }
-      if (dir !== DIR_DOWN) { // hold deg oppe (OPP ignoreres – maks 1 rute hopp)
+      if (dir !== DIR_DOWN) { // hold deg oppe (OPP ignoreres – ingen nytt hopp fra lufta)
         s.act = A_HANG;
         s.actDir = dir;
         s.pushTicks = 0;
@@ -240,7 +265,8 @@ function playerAction(s, x, y, i, dir, supported) {
     } else if (dy < 0) {
       if (t === T_EMPTY) {                      // hopp
         s.climbing = false;
-        s.hang = JUMP_HANG_TICKS;
+        s.rise = JUMP_HEIGHT - 1;               // flere ruter å stige
+        s.hang = s.rise > 0 ? 0 : JUMP_HANG_TICKS;
         s.act = A_JUMP;
       } else {
         s.climbing = true;                      // gravde seg opp: står på stige

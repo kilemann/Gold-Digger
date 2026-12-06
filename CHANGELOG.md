@@ -1,5 +1,10 @@
 # Endringslogg – Gold Digger
 
+## 0.5.0 – 2026-12-06
+- **Hopp opptil 2 ruter** (`JUMP_HEIGHT = 2`): spilleren stiger 1 rute per tick til 2 ruter eller tak, og henger så 2 ticks. Sidelengs mens han stiger eller henger = opp på en kant i begge høyder. NED avbryter hoppet. Løser at man ble sittende nederst i en tom sjakt man hadde gravd selv.
+- «Sitter fast»-sjekken regner med begge hopphøydene.
+- 51 motortester (hopptestene skrevet om for 2 ruter, nye for tak, kanter og tomme sjakter).
+
 ## 0.4.0 – 2026-12-06
 - **Sitter fast = mister et liv:** ny `engine/stuck.js`. Når verden står helt stille og ingen posisjon spilleren kan nå (gå, falle, hoppe 1, stige) har noe å grave, en stein å dytte eller en åpen utgang, mister han et liv etter 2 s («Sitter fast!»). Søket er bevisst rausere enn spillet, så det dreper aldri noen som kunne kommet seg ut. Kjørt mot 400 tilfeldige spill uten feilaktige dommer.
 - **Myk bevegelse:** spiller, steiner og gull glir mellom rutene i stedet for å hoppe (interpolasjon mellom ticks, `alpha`). Kameraet følger den myke posisjonen. Jord spilleren graver seg inn i smuldrer bort. Fysikken er uendret – fortsatt 7 ticks/s og helt deterministisk.
@@ -11,7 +16,7 @@
 Tyngdekraft på spilleren.
 - Nytt valg per brett: `playerGravity: true` (på i begge testbrettene). Med `false` virker alt som før.
 - Fall: 1 rute per tick, ingen styring mens han faller. Fallskjerm – fall er aldri dødelig. Skjermen folder seg ut etter 1 rute.
-- Hopp: opp i tomrom = 1 rute opp, henger 2 ticks. Sidelengs i den tiden = opp på kanten. NED = slipp. Maks 1 rute.
+- Hopp (endret til 2 ruter i 0.5.0): opp i tomrom = 1 rute opp, henger 2 ticks. Sidelengs i den tiden = opp på kanten. NED = slipp. Maks 1 rute.
 - Stige: graving oppover i jord/gull gir stige i egen sjakt – ingen fall. Kan klatre ned igjen. Stigen forsvinner ved bevegelse eller graving sidelengs, og ved graving ned i jord.
 - Dytting krever fast grunn (ikke fra stige eller i lufta).
 - Fallende stein knuser ikke en spiller som selv faller; bare hvis han blir stående når han lander (han kan gå unna i landings-ticken).

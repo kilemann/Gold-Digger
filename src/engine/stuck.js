@@ -11,7 +11,7 @@
 // Kun heltall og faste arrayer – lett å porte.
 
 import {
-  T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_EXIT, T_EXPLODE, F_FALLING,
+  JUMP_HEIGHT, T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_EXIT, T_EXPLODE, F_FALLING,
 } from './constants.js';
 import { getType } from './grid.js';
 
@@ -95,7 +95,10 @@ export function isPlayerStuck(s) {
   }
 
   // Med tyngdekraft. Startposisjon:
-  if (s.hang > 0) push(s.px, s.py, HANG);
+  if (s.hang > 0 || s.rise > 0) {
+    push(s.px, s.py, HANG);
+    for (let h = 1; h <= s.rise && at(s, s.px, s.py - h) === T_EMPTY; h++) push(s.px, s.py - h, HANG);
+  }
   else if (s.climbing) {
     // stigen går fra spilleren ned gjennom tom sjakt: alle trinn er ståplasser
     const bottom = land(s.px, s.py);
@@ -111,7 +114,8 @@ export function isPlayerStuck(s) {
       for (const dx of [1, -1]) {
         if (at(s, x + dx, y) === T_EMPTY) push(x + dx, land(x + dx, y), STAND);
       }
-      if (at(s, x, y - 1) === T_EMPTY) push(x, y - 1, HANG); // hopp
+      // hopp: hver høyde opp til JUMP_HEIGHT er et sted han kan gå sidelengs fra
+      for (let h = 1; h <= JUMP_HEIGHT && at(s, x, y - h) === T_EMPTY; h++) push(x, y - h, HANG);
     } else {
       for (const dx of [1, -1]) {
         if (canInteract(s, x, y, dx, 0, false)) return false;

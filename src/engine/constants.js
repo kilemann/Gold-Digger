@@ -1,7 +1,7 @@
 // Gold Digger – motor-konstanter
 // Alt her er rene heltall slik at det kan oversettes 1:1 til C / m68k (#define / EQU).
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 // ---- Celletyper (1 byte per celle) ----
 export const T_EMPTY = 0;
@@ -38,13 +38,14 @@ export const A_PUSH = 4;    // dyttet en stein
 export const A_STRAIN = 5;  // presser mot en stein (venter på dytte-forsinkelsen)
 export const A_BLOCKED = 6; // gikk mot vegg/stein som ikke rikker seg
 export const A_FALL = 7;    // faller (tyngdekraft på spilleren)
-export const A_JUMP = 8;    // hoppet 1 rute opp i tomrom
+export const A_JUMP = 8;    // stiger i et hopp (opptil JUMP_HEIGHT ruter)
 export const A_HANG = 9;    // henger i lufta etter hopp (kan gå sidelengs inn på en kant)
 export const A_CLIMB = 10;  // klatrer ned stigen i egen sjakt
 
 // ---- Timing ----
 export const TICK_RATE = 7;          // ticks per sekund
-export const JUMP_HANG_TICKS = 2;  // ticks spilleren henger i lufta etter et hopp
+export const JUMP_HEIGHT = 2;      // hvor mange ruter spilleren kan hoppe opp
+export const JUMP_HANG_TICKS = 2;  // ticks spilleren henger i lufta på toppen av hoppet
 export const PUSH_DELAY = 1;         // antall ekstra ticks spilleren må presse før steinen flytter seg
 export const EXPLODE_TICKS = 4;      // levetid for eksplosjonscelle
 export const DEATH_DELAY_TICKS = 14; // pause (2 s) etter død før liv trekkes og brettet restartes
