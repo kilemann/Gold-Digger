@@ -53,5 +53,16 @@ Slås på per brett med `playerGravity: true`. Spillerens tilstand ligger i spil
 ## Myk animasjon
 Fysikken går i hele ruter (7 ticks/s). Rendereren interpolerer mellom forrige og nåværende posisjon med `alpha = akkumulator / tick-tid`, så alt glir. Stein/gull som flyttet seg har retningen i `aux` og `F_MOVED` satt.
 
+## Feilrapport og avspilling (fra 0.6.0)
+Spillet tar opp input per tick (`engine/replay.js`). (i) → «Lag feilrapport» gir en kode `GD1-…`.
+```
+npm run replay -- "GD1-..."            # sammendrag og brettet til slutt
+npm run replay -- "GD1-..." --at 120   # brettet ved tick 120
+npm run replay -- "GD1-..." --trace    # én linje per tick
+```
+
+## Lyd
+`ui/sound.js` lager alle effekter med Web Audio ut fra motorens hendelser (`events`, `act`). På Amiga kan de samme hendelsene trigge Paula-samples.
+
 ## Amiga-porten
 Motoren er skrevet bevisst «C-aktig»: flate byte-arrayer, bare heltall, ingen allokering i tick, ingen closures i fysikken. `physics.js` kan oversettes nesten linje for linje til C (VBCC/GCC m68k) eller assembler. Brett-teksten blir `dc.b`/`INCBIN`. Renderer og kontroller skrives på nytt for Amiga (blitter + joystick), motoren gjenbrukes.

@@ -43,6 +43,7 @@ export function createControls({ pad, onAction }) {
     if (e.code === 'Space' || e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); onAction('pause'); }
     else if (e.code === 'KeyR' || e.code === 'KeyG') onAction('restart');
     else if (e.code === 'KeyF') onAction('debug');
+    else if (e.code === 'KeyM') onAction('mute');
     else if (e.code === 'Equal' || e.code === 'NumpadAdd') onAction('zoomIn');
     else if (e.code === 'Minus' || e.code === 'NumpadSubtract') onAction('zoomOut');
     else if (e.code === 'Enter') onAction('any');

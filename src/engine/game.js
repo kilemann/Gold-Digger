@@ -40,6 +40,7 @@ export function createGame(levels = LEVELS) {
     playerFalling: false,
     fallRows: 0,
     stuckTicks: 0,   // hvor lenge spilleren har sittet fast
+    attempt: 0,      // øker hver gang et brett lastes (brukes av opptak)
   };
   loadLevel(s, 0);
   return s;
@@ -51,6 +52,7 @@ export function loadLevel(s, index) {
   if (countType(grid, T_PLAYER) !== 1) throw new Error('Brettet må ha nøyaktig én spiller');
   if (countType(grid, T_EXIT) < 1) throw new Error('Brettet mangler utgang');
   s.levelIndex = index;
+  s.attempt++;
   s.grid = grid;
   s.px = px; s.py = py;
   s.gold = 0;

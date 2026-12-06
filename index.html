@@ -31,12 +31,21 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .ibtn{width:44px;height:44px;flex:none;border-radius:50%;border:2px solid var(--cu);background:#2a1a10;font:700 18px/1 Silkscreen,monospace;color:var(--gold)}
 .top h1{margin:0;font:700 22px/1 Silkscreen,monospace;color:var(--gold);letter-spacing:.5px;text-shadow:0 2px 0 #6b3d10}
 .top .ver{font:400 13px/1 Silkscreen,monospace;color:var(--dim);margin-left:auto}
+.mute{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:10px;border:1px solid var(--edge);background:#2a1a10;color:var(--gold)}
+.mute svg{width:24px;height:24px}
 </style>
 <div class="app">
 <header class="top">
   <button class="ibtn" id="btnInfo" aria-label="Info om spillet">i</button>
   <h1>Gold Digger</h1>
-  <span class="ver" id="ver">v0.5.0</span>
+  <span class="ver" id="ver">v0.6.0</span>
+  <button class="mute" id="btnMute" aria-label="Slå av lyd" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+      <g id="muteWave"><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></g>
+      <g id="muteX" style="display:none"><path d="M16 9l5 6M21 9l-5 6"/></g>
+    </svg>
+  </button>
 </header>
 
 <style>
@@ -60,6 +69,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <style>
 .stage{grid-area:stage;position:relative;overflow:hidden;background:#0b0705}
 .stage canvas{position:absolute;inset:0;display:block;image-rendering:pixelated}
+.badge{position:absolute;left:8px;top:8px;z-index:2;padding:6px 10px;border-radius:8px;background:#b3261e;color:#fff;font:700 13px/1 Silkscreen,monospace}
+.badge[hidden]{display:none}
 .zoom{position:absolute;top:8px;right:8px;z-index:2;display:flex;flex-direction:column;gap:6px}
 .zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--cu);background:rgba(31,20,13,.85);color:var(--gold);font:700 22px/1 Silkscreen,monospace}
 .zoom button:disabled{opacity:.35;cursor:default}
@@ -71,6 +82,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <main class="stage" id="stage">
   <canvas id="board" aria-label="Spillbrett"></canvas>
+  <div class="badge" id="replayBadge" hidden>Avspilling</div>
   <div class="zoom"><button id="zoomIn" aria-label="Zoom inn">+</button><button id="zoomOut" aria-label="Zoom ut">−</button></div>
   <div class="overlay" id="overlay"><div class="card"><h2 id="ovTitle">Gold Digger</h2><p id="ovText">Laster …</p></div></div>
 </main>
@@ -107,7 +119,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <button id="btnLevel">Neste brett</button>
       <button id="btnDebug" aria-pressed="false">Flagg</button>
     </div>
-    <p class="keys">Piler/WASD · Mellomrom pause · R gi opp · +/− zoom · F flagg</p>
+    <p class="keys">Piler/WASD · Mellomrom pause · R gi opp · +/− zoom · M lyd · F flagg</p>
   </div>
   <div class="pad" id="pad" data-dir="" role="group" aria-label="Styrekors">
     <span class="u">▲</span><span class="d">▼</span><span class="l">◀</span><span class="r">▶</span>
@@ -123,12 +135,32 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 .dlg h3{margin:16px 0 6px;font:700 15px/1.2 Silkscreen,monospace;color:var(--cu)}
 .dlg p,.dlg li{font-size:15px}
 .dlg ul{padding-left:18px;margin:6px 0}
+.rep{margin-top:8px;padding:12px;border-radius:10px;background:#120b07;border:1px solid var(--edge)}
+.rep textarea{width:100%;min-height:72px;margin:8px 0;padding:8px;border-radius:8px;border:1px solid var(--edge);background:#1f140d;color:var(--ink);font:13px/1.35 ui-monospace,monospace;-webkit-user-select:text;user-select:text}
+.rep .row{display:flex;flex-wrap:wrap;gap:8px}
+.rep button{min-height:44px;padding:6px 14px;border-radius:10px;border:1px solid var(--cu);background:#2a1a10}
+.rep small{display:block;color:var(--dim);font-size:13px;min-height:1.2em}
 .dlg .close{margin-top:14px;width:100%;min-height:44px;border-radius:10px;border:1px solid var(--cu);background:#2a1a10}
 </style>
 <dialog id="info">
   <div class="dlg">
     <h2>Gold Digger</h2>
     <p>Versjon <span id="infoVer"></span> – prototype med kjernefysikk, tyngdekraft og animert gruvearbeider.</p>
+    <h3>Feilrapport</h3>
+    <div class="rep">
+      <p style="margin:0">Noe rart skjedde? Lag en kode av de siste forsøkene dine og lim den inn i chatten. Da kan feilen spilles av nøyaktig.</p>
+      <div class="row" style="margin-top:8px"><button id="btnReport">Lag feilrapport</button></div>
+      <div id="reportBox" hidden>
+        <textarea id="reportCode" readonly aria-label="Feilrapport-kode"></textarea>
+        <div class="row"><button id="btnCopy">Kopier</button><button id="btnShare">Del</button></div>
+      </div>
+      <small id="reportMsg"></small>
+      <details style="margin-top:6px"><summary>Spill av en kode</summary>
+        <textarea id="replayCode" aria-label="Lim inn kode" placeholder="GD1-…"></textarea>
+        <div class="row"><button id="btnReplay">Spill av</button></div>
+        <small id="replayMsg"></small>
+      </details>
+    </div>
     <h3>Mål</h3>
     <p>Grav deg fram, samle nok gull til at utgangen åpner (grønn), og kom deg ut før tiden går.</p>
     <h3>Regler</h3>
@@ -146,9 +178,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <li>Gravd deg inn i en blindvei? «Gi opp» (R) starter brettet på nytt og koster ett liv.</li>
     </ul>
     <h3>Kontroller</h3>
-    <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = gi opp brettet, +/− (eller knappene oppe til høyre) = zoom, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
+    <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = gi opp brettet, +/− (eller knappene oppe til høyre) = zoom, M = lyd av/på, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
     <h3>Endringslogg</h3>
     <ul>
+      <li><b>0.6.0</b> – Lydeffekter (av/på oppe til høyre). Feilrapport: lag en kode av de siste forsøkene som kan spilles av nøyaktig.</li>
       <li><b>0.5.0</b> – Hopp opptil 2 ruter, så du kommer deg opp av sjakter du har gravd.</li>
       <li><b>0.4.0</b> – Myk bevegelse for spiller, steiner og gull. Zoom inn/ut (+/−). Spilleren mister et liv når han sitter fast uten utvei.</li>
       <li><b>0.3.0</b> – Tyngdekraft på spilleren: fall med fallskjerm, hopp 1 rute med heng, stige når du graver oppover, «Gi opp»-knapp.</li>

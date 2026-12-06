@@ -499,3 +499,49 @@ test('stein/gull husker flytteretning (til myk animasjon)', () => {
   stepPhysics(s, DIR_NONE);
   assert.equal(s.grid.aux[2 * 7 + 2], DIR_DOWN);   // falt
 });
+
+/* ---------------- 0.6.0: opptak og feilrapport ---------------- */
+import { encodeInputs, decodeInputs, createRecorder, makeReport, parseReport, replayAttempt, hashLevel } from '../src/engine/replay.js';
+
+test('opptak: komprimering frem og tilbake', () => {
+  const list = [...'NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNRRRUGDDL'];
+  const enc = encodeInputs(list);
+  assert.ok(enc.length < 20, enc);
+  assert.deepEqual(decodeInputs(enc), list);
+});
+
+test('opptak: tilfeldig spill → kode → avspilling gir nøyaktig samme brett', () => {
+  let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const g = createGame(); g.lives = 99;
+  const rec = createRecorder();
+  let dir = 0;
+  for (let t = 0; t < 600; t++) {
+    if (rnd() < 0.3) dir = Math.floor(rnd() * 5);
+    if (t === 300 && g.state === 0) { rec.giveUp(g); giveUp(g); }
+    rec.tick(g, dir); tick(g, dir);
+  }
+  const code = makeReport(rec, g, '0.6.0');
+  assert.match(code, /^GD1-[A-Za-z0-9_-]+$/);
+  const rep = parseReport('Her er koden: ' + code + ' (sendt fra mobil)');
+  const lastA = rep.a[rep.a.length - 1];
+  const { game, mismatch } = replayAttempt(LEVELS, lastA);
+  assert.equal(mismatch, false);
+  assert.equal(game.px, g.px); assert.equal(game.py, g.py);
+  assert.equal(game.gold, g.gold);
+  assert.deepEqual(Array.from(game.grid.type), Array.from(g.grid.type));
+});
+
+test('opptak: holder bare de siste 3 forsøkene, og ser når brettet er endret', () => {
+  const g = createGame(); g.lives = 99;
+  const rec = createRecorder();
+  for (let k = 0; k < 5; k++) { rec.tick(g, 0); tick(g, 0); rec.giveUp(g); giveUp(g); for (let t = 0; t < 20; t++) { rec.tick(g, 0); tick(g, 0); } }
+  assert.equal(rec.attempts.length, 3);
+  const changed = LEVELS.map((lv) => ({ ...lv, time: lv.time + 1 }));
+  const a = parseReport(makeReport(rec, g, 'x')).a[0];
+  assert.equal(replayAttempt(changed, a).mismatch, true);
+  assert.notEqual(hashLevel(changed[0]), hashLevel(LEVELS[0]));
+});
+
+test('opptak: ugyldig kode gir forståelig feil', () => {
+  assert.throws(() => parseReport('hei'), /GD1-/);
+});

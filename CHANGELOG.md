@@ -1,5 +1,13 @@
 # Endringslogg – Gold Digger
 
+## 0.6.0 – 2026-12-06
+- **Feilrapport:** spillet tar opp input per tick for de 3 siste forsøkene (`engine/replay.js`). I (i)-dialogen: «Lag feilrapport» gir en kort kode (`GD1-…`) som kan kopieres eller deles. Fordi motoren er deterministisk, spilles den av nøyaktig likt.
+- «Spill av en kode» i samme dialog viser opptaket i spillet (merket «Avspilling»).
+- `node tools/replay.mjs "GD1-…"` spiller av uten nettleser (`--at N` viser brettet ved tick N, `--trace` én linje per tick). Varsler hvis brettet er endret siden opptaket (hash).
+- **Lyd:** syntetiske effekter med Web Audio, ingen lydfiler: graving, gull, dytting, landende stein, eksplosjon, hopp, fallskjerm, landing, utgang åpner, brett fullført, død, game over og tikk de siste 10 sekundene. Knapp oppe til høyre og tasten M slår lyden av/på (huskes).
+- Motoren teller forsøk (`attempt`), brukes av opptaket.
+- 55 motortester (4 nye for opptak og rapport).
+
 ## 0.5.0 – 2026-12-06
 - **Hopp opptil 2 ruter** (`JUMP_HEIGHT = 2`): spilleren stiger 1 rute per tick til 2 ruter eller tak, og henger så 2 ticks. Sidelengs mens han stiger eller henger = opp på en kant i begge høyder. NED avbryter hoppet. Løser at man ble sittende nederst i en tom sjakt man hadde gravd selv.
 - «Sitter fast»-sjekken regner med begge hopphøydene.

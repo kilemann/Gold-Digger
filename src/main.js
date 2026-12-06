@@ -8,6 +8,8 @@ import { createGame, tick, restartGame, loadLevel, isExitOpen, secondsLeft, give
 import { COLS, ROWS } from './engine/levels.js';
 import { createRenderer, ZOOM_DEFAULT } from './ui/renderer.js';
 import { createControls } from './ui/controls.js';
+import { createSound } from './ui/sound.js';
+import { createRecorder, makeReport, parseReport, decodeInputs, LETTERS } from './engine/replay.js';
 
 const $ = (id) => document.getElementById(id);
 const TICK_MS = 1000 / TICK_RATE;
@@ -25,17 +27,26 @@ let shownState = -1;
 let shownLevel = -1;
 
 const controls = createControls({ pad: $('pad'), onAction });
+const sound = createSound();
+const recorder = createRecorder();
+let replay = null; // { list, i, attempt } under avspilling av en feilrapport
+
+// Lyd kan bare startes etter et trykk/tastetrykk (nettleserregel)
+window.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
+window.addEventListener('keydown', () => sound.unlock(), { capture: true });
 
 function onAction(a) {
   if (a === 'pause') { setPaused(!paused); return; }
   if (a === 'restart') {
     // Gi opp brettet (koster ett liv) – nyttig hvis man har gravd seg inn i en blindvei.
-    if (game.state === S_PLAYING) {
+    if (game.state === S_PLAYING && !replay) {
       if (paused) setPaused(false);
+      recorder.giveUp(game);
       giveUp(game);
     }
     return;
   }
+  if (a === 'mute') { $('btnMute').click(); return; }
   if (a === 'zoomIn') { setZoom(renderer.zoom - 1); return; }
   if (a === 'zoomOut') { setZoom(renderer.zoom + 1); return; }
   if (a === 'debug') { debug = !debug; $('btnDebug').setAttribute('aria-pressed', String(debug)); return; }
@@ -114,6 +125,29 @@ function onStateChange() {
   }
 }
 
+// ---------- Avspilling av feilrapport ----------
+function startReplay(code) {
+  const rep = parseReport(code);
+  const a = rep.a[rep.a.length - 1];
+  if (!a) throw new Error('Koden inneholder ingen forsøk');
+  if (a.l >= game.levels.length) throw new Error('Ukjent brett i koden');
+  loadLevel(game, a.l);
+  game.lives = 99;
+  replay = { list: decodeInputs(a.t), i: 0, attempt: game.attempt };
+  resetView();
+  $('replayBadge').hidden = false;
+  setPaused(false);
+  return rep.v !== VERSION ? `Opptaket er fra v${rep.v}, du kjører v${VERSION} – kan avvike.` : '';
+}
+
+function endReplay() {
+  replay = null;
+  $('replayBadge').hidden = true;
+  restartGame(game);
+  resetView();
+  setOverlay('Avspilling ferdig', 'Trykk en retning for å spille selv.');
+}
+
 // ---------- Hovedløkke ----------
 function loop(now) {
   let dt = now - last;
@@ -122,8 +156,20 @@ function loop(now) {
     acc += Math.min(dt, TICK_MS * MAX_STEPS);
     let steps = 0;
     while (acc >= TICK_MS && steps < MAX_STEPS) {
-      tick(game, controls.readDir());
+      let dir;
+      if (replay) {
+        while (replay.list[replay.i] === 'G') { giveUp(game); replay.i++; }
+        dir = replay.i < replay.list.length ? LETTERS.indexOf(replay.list[replay.i++]) : 0;
+        controls.readDir(); // tøm input fra brukeren
+      } else {
+        dir = controls.readDir();
+        recorder.tick(game, dir);
+      }
+      tick(game, dir);
       renderer.onTick(game, now);
+      sound.onTick(game, secondsLeft(game));
+      if (!replay && (game.state === S_DYING || game.state === S_LEVEL_DONE)) recorder.note(game, game.state === S_DYING ? game.deathReason : 'Fullført');
+      if (replay && (replay.i >= replay.list.length || game.attempt !== replay.attempt)) { endReplay(); break; }
       acc -= TICK_MS;
       steps++;
       onStateChange();
@@ -167,6 +213,42 @@ $('btnLevel').addEventListener('click', () => {
 });
 $('btnInfo').addEventListener('click', () => { if (!paused && game.state === S_PLAYING) setPaused(true); $('info').showModal(); });
 $('infoClose').addEventListener('click', () => $('info').close());
+
+// ---------- Feilrapport ----------
+$('btnReport').addEventListener('click', () => {
+  const code = makeReport(recorder, game, VERSION);
+  $('reportCode').value = code;
+  $('reportBox').hidden = false;
+  $('reportMsg').textContent = `${code.length} tegn. Kopier eller del koden og lim den inn i chatten.`;
+});
+$('btnCopy').addEventListener('click', async () => {
+  const code = $('reportCode').value;
+  try { await navigator.clipboard.writeText(code); $('reportMsg').textContent = 'Kopiert!'; }
+  catch (_) { $('reportCode').select(); $('reportMsg').textContent = 'Merket – trykk og hold for å kopiere.'; }
+});
+$('btnShare').addEventListener('click', async () => {
+  const code = $('reportCode').value;
+  try { await navigator.share({ title: 'Gold Digger feilrapport', text: code }); }
+  catch (_) { $('btnCopy').click(); }
+});
+if (!navigator.share) $('btnShare').hidden = true;
+$('btnReplay').addEventListener('click', () => {
+  try {
+    const warn = startReplay($('replayCode').value);
+    $('info').close();
+    if (warn) setTimeout(() => { $('ovText').textContent = warn; }, 0);
+  } catch (e) { $('replayMsg').textContent = e.message; }
+});
+
+// ---------- Lyd av/på ----------
+function showMute() {
+  $('btnMute').setAttribute('aria-pressed', String(sound.muted));
+  $('btnMute').setAttribute('aria-label', sound.muted ? 'Slå på lyd' : 'Slå av lyd');
+  $('muteX').style.display = sound.muted ? '' : 'none';
+  $('muteWave').style.display = sound.muted ? 'none' : '';
+}
+$('btnMute').addEventListener('click', () => { sound.setMuted(!sound.muted); showMute(); });
+showMute();
 $('overlay').addEventListener('click', () => onAction('any'));
 $('ver').textContent = 'v' + VERSION;
 $('infoVer').textContent = VERSION;
