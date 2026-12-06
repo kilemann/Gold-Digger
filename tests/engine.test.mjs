@@ -6,12 +6,13 @@ import {
   T_EMPTY, T_ROCK, T_GOLD, T_PLAYER, T_EXPLODE, F_FALLING,
   DIR_NONE, DIR_LEFT, DIR_RIGHT, DIR_UP, DIR_DOWN, S_DYING, S_LEVEL_DONE,
   A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, A_FALL, A_JUMP, A_HANG, A_CLIMB,
-  JUMP_HANG_TICKS,
+  JUMP_HANG_TICKS, STUCK_TICKS, DIR_NONE as NONE,
 } from '../src/engine/constants.js';
 import { parseLevel } from '../src/engine/grid.js';
 import { stepPhysics } from '../src/engine/physics.js';
 import { createGame, tick, giveUp } from '../src/engine/game.js';
 import { LEVELS, COLS, ROWS } from '../src/engine/levels.js';
+import { isPlayerStuck, worldIsStatic } from '../src/engine/stuck.js';
 
 // Lite hjelpebrett: lager tilstand direkte fra tekst
 function mk(map, extra = {}) {
@@ -306,4 +307,134 @@ test('gi opp koster ett liv og starter brettet på nytt', () => {
 
 test('begge testbrett har tyngdekraft på', () => {
   for (const lv of LEVELS) assert.equal(lv.playerGravity, true, lv.name);
+});
+
+/* ---------------- 0.4.0: sitter fast ---------------- */
+const lvl = (map, extra = {}) => createGame([{ name: 't', time: 99, required: 1, playerGravity: true, map, ...extra }]);
+
+test('sitter fast: innestengt i murboks (som på bildet) → mister et liv etter en kort stund', () => {
+  const g = lvl([
+    '##########',
+    '#...WW..X#',
+    '#WWWWWWWW#',
+    '#W      W#',
+    '#W      W#',
+    '#W    PoW#',
+    '#WWWWWWWW#',
+    '#.......*#',
+    '##########']);
+  assert.equal(isPlayerStuck(g), true);
+  for (let k = 0; k < STUCK_TICKS - 1; k++) tick(g, DIR_LEFT);
+  assert.equal(g.state, 0);                         // ikke ennå – litt tid til å innse det
+  tick(g, DIR_NONE);
+  assert.equal(g.state, S_DYING);
+  assert.equal(g.deathReason, 'Sitter fast!');
+});
+
+test('fast: jord rett over hoppet kan ikke graves fra lufta (OPP ignoreres i hengen)', () => {
+  const g = lvl([
+    '########',
+    '#WWW.WX#',
+    '#W    W#',
+    '#W  P W#',
+    '#WWWWWW#',
+    '#.....*#',
+    '########']);
+  assert.equal(isPlayerStuck(g), true);
+});
+
+test('ikke fast: jord ved siden av hoppet kan graves fra lufta', () => {
+  const g = lvl([
+    '########',
+    '#WWWWWX#',
+    '#W   .W#',
+    '#W  P W#',
+    '#WWWWWW#',
+    '#.....*#',
+    '########']);
+  // hopp fra (4,3) til (4,2), grav høyre inn i (5,2)
+  assert.equal(isPlayerStuck(g), false);
+});
+
+test('fast: jord for høyt oppe (2 ruter over hoppet)', () => {
+  const g = lvl([
+    '########',
+    '#WWW.WX#',
+    '#W    W#',
+    '#W    W#',
+    '#W  P W#',
+    '#WWWWWW#',
+    '#.....*#',
+    '########']);
+  assert.equal(isPlayerStuck(g), true);
+});
+
+test('ikke fast: stein som kan dyttes', () => {
+  const g = lvl([
+    '#########',
+    '#WWWWWWX#',
+    '#WPo   W#',
+    '#WWWWWWW#',
+    '#......*#',
+    '#########']);
+  assert.equal(isPlayerStuck(g), false);
+});
+
+test('ikke fast mens noe fortsatt faller (verden står ikke stille)', () => {
+  const g = lvl([
+    '#########',
+    '#WWoWWWX#',
+    '#W     W#',
+    '#W  P  W#',
+    '#WWWWWWW#',
+    '#......*#',
+    '#########']);
+  // steinen i (3,1) ligger på mur – ruller ikke, så dette er stille. Lag en som faller:
+  g.grid.type[1 * 9 + 3] = 4; // mur
+  g.grid.type[2 * 9 + 2] = 2; // stein i lufta
+  assert.equal(worldIsStatic(g.grid), false);
+  assert.equal(isPlayerStuck(g), false);
+});
+
+test('ikke fast: kan gå ut gjennom åpen utgang', () => {
+  const g = lvl([
+    '#######',
+    '#WWWWW#',
+    '#WP X #',
+    '#WWWWW#',
+    '#######'], { required: 0 });
+  assert.equal(isPlayerStuck(g), false);
+});
+
+test('fast: lukket utgang og ingenting å grave', () => {
+  const g = lvl([
+    '#######',
+    '#WWWWW#',
+    '#WP XW#',
+    '#WWWWW#',
+    '#.*...#',
+    '#######']);
+  assert.equal(isPlayerStuck(g), true);
+});
+
+test('uten tyngdekraft: fast bare når det lukkede rommet ikke har noe å grave', () => {
+  const free = lvl(['#######', '#WWWWW#', '#W P W#', '#W   W#', '#W.WWW#', '#WWWWX#', '#*....#', '#######'], { playerGravity: false });
+  assert.equal(isPlayerStuck(free), false);
+  const shut = lvl(['#######', '#WWWWW#', '#W P W#', '#W   W#', '#WWWWW#', '#WWWWX#', '#*....#', '#######'], { playerGravity: false });
+  assert.equal(isPlayerStuck(shut), true);
+});
+
+test('testbrettene starter ikke med en spiller som sitter fast', () => {
+  for (let i = 0; i < LEVELS.length; i++) {
+    const lv = createGame([LEVELS[i]]);
+    assert.equal(isPlayerStuck(lv), false, LEVELS[i].name);
+  }
+});
+
+test('stein/gull husker flytteretning (til myk animasjon)', () => {
+  const s = mk(['#######', '#  o  #', '#  W  #', '#P....#', '#######']);
+  stepPhysics(s, DIR_NONE);
+  assert.equal(s.grid.aux[1 * 7 + 2], DIR_LEFT);   // rullet til venstre
+  stepPhysics(s, DIR_NONE);
+  assert.equal(s.grid.aux[2 * 7 + 2], DIR_DOWN);   // falt
 });

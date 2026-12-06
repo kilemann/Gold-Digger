@@ -2,11 +2,12 @@
 // Fortsatt ren logikk: ingen DOM, ingen klokke. Kalleren bestemmer når tick() kjøres.
 
 import {
-  TICK_RATE, DEATH_DELAY_TICKS, EXIT_DELAY_TICKS, SCORE_TIME_BONUS, DIR_NONE,
+  TICK_RATE, DEATH_DELAY_TICKS, EXIT_DELAY_TICKS, STUCK_TICKS, SCORE_TIME_BONUS, DIR_NONE,
   S_PLAYING, S_DYING, S_LEVEL_DONE, S_GAME_OVER, S_WON, T_PLAYER, T_EXIT,
 } from './constants.js';
 import { parseLevel, countType } from './grid.js';
 import { stepPhysics, EV_EXPLODE } from './physics.js';
+import { isPlayerStuck } from './stuck.js';
 import { LEVELS, COLS, ROWS } from './levels.js';
 
 export const START_LIVES = 3;
@@ -37,6 +38,7 @@ export function createGame(levels = LEVELS) {
     hang: 0,         // ticks igjen i lufta etter hopp
     playerFalling: false,
     fallRows: 0,
+    stuckTicks: 0,   // hvor lenge spilleren har sittet fast
   };
   loadLevel(s, 0);
   return s;
@@ -61,6 +63,7 @@ export function loadLevel(s, index) {
   s.hang = 0;
   s.playerFalling = false;
   s.fallRows = 0;
+  s.stuckTicks = 0;
   s.playerAlive = true;
   s.exited = false;
   s.state = S_PLAYING;
@@ -115,6 +118,10 @@ export function tick(s, dir) {
     } else if (--s.timeTicks <= 0) {
       s.timeTicks = 0;
       loseLife(s, 'Tiden er ute!');
+    } else {
+      // Sitter spilleren fast uten noen mulig utvei? Gi ham litt tid, så mister han et liv.
+      s.stuckTicks = isPlayerStuck(s) ? s.stuckTicks + 1 : 0;
+      if (s.stuckTicks >= STUCK_TICKS) loseLife(s, 'Sitter fast!');
     }
     return;
   }

@@ -36,7 +36,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <header class="top">
   <button class="ibtn" id="btnInfo" aria-label="Info om spillet">i</button>
   <h1>Gold Digger</h1>
-  <span class="ver" id="ver">v0.3.0</span>
+  <span class="ver" id="ver">v0.4.0</span>
 </header>
 
 <style>
@@ -60,7 +60,10 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <style>
 .stage{grid-area:stage;position:relative;overflow:hidden;background:#0b0705}
 .stage canvas{position:absolute;inset:0;display:block;image-rendering:pixelated}
-.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:rgba(10,6,3,.62);cursor:pointer}
+.zoom{position:absolute;top:8px;right:8px;z-index:2;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:1px solid var(--cu);background:rgba(31,20,13,.85);color:var(--gold);font:700 22px/1 Silkscreen,monospace}
+.zoom button:disabled{opacity:.35;cursor:default}
+.overlay{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:20px;background:rgba(10,6,3,.62);cursor:pointer}
 .overlay[hidden]{display:none}
 .card{max-width:420px;text-align:center;padding:20px 22px;border-radius:14px;background:var(--panel);border:2px solid var(--cu);box-shadow:0 10px 0 #0006}
 .card h2{margin:0 0 8px;font:700 24px/1.15 Silkscreen,monospace;color:var(--gold);text-wrap:balance}
@@ -68,6 +71,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 </style>
 <main class="stage" id="stage">
   <canvas id="board" aria-label="Spillbrett"></canvas>
+  <div class="zoom"><button id="zoomIn" aria-label="Zoom inn">+</button><button id="zoomOut" aria-label="Zoom ut">−</button></div>
   <div class="overlay" id="overlay"><div class="card"><h2 id="ovTitle">Gold Digger</h2><p id="ovText">Laster …</p></div></div>
 </main>
 
@@ -103,7 +107,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <button id="btnLevel">Neste brett</button>
       <button id="btnDebug" aria-pressed="false">Flagg</button>
     </div>
-    <p class="keys">Piler/WASD · Mellomrom pause · R gi opp · F flagg</p>
+    <p class="keys">Piler/WASD · Mellomrom pause · R gi opp · +/− zoom · F flagg</p>
   </div>
   <div class="pad" id="pad" data-dir="" role="group" aria-label="Styrekors">
     <span class="u">▲</span><span class="d">▼</span><span class="l">◀</span><span class="r">▶</span>
@@ -138,12 +142,14 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <li><b>Hopp:</b> trykk opp i tomrom for å hoppe 1 rute. Gå sidelengs mens du henger for å komme opp på en kant.</li>
       <li><b>Stige:</b> grav oppover i jord, så klatrer du på en stige og faller ikke. Du kan klatre ned igjen. Stigen forsvinner når du går eller graver sidelengs.</li>
       <li>En stein som faller etter deg i en sjakt, knuser deg bare hvis du blir stående når du lander.</li>
+      <li>Sitter du fast uten noen mulig utvei (ingenting å grave, dytte eller gå ut gjennom), mister du et liv etter 2 sekunder.</li>
       <li>Gravd deg inn i en blindvei? «Gi opp» (R) starter brettet på nytt og koster ett liv.</li>
     </ul>
     <h3>Kontroller</h3>
-    <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = gi opp brettet, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
+    <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = gi opp brettet, +/− (eller knappene oppe til høyre) = zoom, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
     <h3>Endringslogg</h3>
     <ul>
+      <li><b>0.4.0</b> – Myk bevegelse for spiller, steiner og gull. Zoom inn/ut (+/−). Spilleren mister et liv når han sitter fast uten utvei.</li>
       <li><b>0.3.0</b> – Tyngdekraft på spilleren: fall med fallskjerm, hopp 1 rute med heng, stige når du graver oppover, «Gi opp»-knapp.</li>
       <li><b>0.2.0</b> – Ny gruvearbeider med hjelmlykt, skjegg, overall og hakke. Han hakker når han graver (jordsmuler spruter), putter gull i lomma (+10 flyter opp), lener seg mot steiner han dytter, går med skritt, puster og blunker.</li>
       <li><b>0.1.0</b> – Første prototype: deterministisk tick-motor (7 ticks/s), fall, rulling, knusing, dytting, gull, utgang, tid, liv, poeng, 2 testbrett, tastatur og touch.</li>

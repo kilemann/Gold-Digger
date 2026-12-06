@@ -2,7 +2,8 @@
 // Tre flate byte-arrayer i stedet for ett objekt per celle:
 //   type[i]  – celletype (T_*)
 //   flags[i] – bitflagg (F_FALLING, F_MOVED)
-//   aux[i]   – hjelpebyte (f.eks. eksplosjonsteller)
+//   aux[i]   – hjelpebyte: eksplosjonsteller, eller flytteretning (DIR_*) for stein/gull
+//              som flyttet seg denne ticken (brukes bare til myk animasjon)
 // Indeks: i = y * cols + x. Dette er nøyaktig samme layout som en
 // UBYTE grid[ROWS*COLS] i C på Amiga – ingen pekere, ingen allokering per tick.
 

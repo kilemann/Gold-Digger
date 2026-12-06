@@ -1,7 +1,7 @@
 // Gold Digger – motor-konstanter
 // Alt her er rene heltall slik at det kan oversettes 1:1 til C / m68k (#define / EQU).
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 // ---- Celletyper (1 byte per celle) ----
 export const T_EMPTY = 0;
@@ -49,6 +49,7 @@ export const PUSH_DELAY = 1;         // antall ekstra ticks spilleren må presse
 export const EXPLODE_TICKS = 4;      // levetid for eksplosjonscelle
 export const DEATH_DELAY_TICKS = 14; // pause (2 s) etter død før liv trekkes og brettet restartes
 export const EXIT_DELAY_TICKS = 7;   // pause etter fullført brett
+export const STUCK_TICKS = 14;       // 2 s uten mulig utvei før spilleren mister et liv
 
 // ---- Poeng ----
 export const SCORE_GOLD = 10;

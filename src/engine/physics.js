@@ -66,6 +66,7 @@ function updateFaller(s, x, y, i) {
     const to = i + cols;
     moveCell(g, i, to);
     g.flags[to] |= F_FALLING | F_MOVED;
+    g.aux[to] = DIR_DOWN; // flytteretning – kun for myk animasjon i renderer
     return;
   }
 
@@ -84,12 +85,14 @@ function updateFaller(s, x, y, i) {
       const to = i - 1;
       moveCell(g, i, to);
       g.flags[to] |= F_FALLING | F_MOVED;
+      g.aux[to] = DIR_LEFT;
       return;
     }
     if (getType(g, x + 1, y) === T_EMPTY && getType(g, x + 1, y + 1) === T_EMPTY) {
       const to = i + 1;
       moveCell(g, i, to);
       g.flags[to] |= F_FALLING | F_MOVED; // MÅ settes – cellen til høyre skannes etterpå
+      g.aux[to] = DIR_RIGHT;
       return;
     }
   }
@@ -218,6 +221,7 @@ function playerAction(s, x, y, i, dir, supported) {
         const behind = ny * g.cols + bx;
         moveCell(g, to, behind);
         g.flags[behind] |= F_MOVED;
+        g.aux[behind] = dir;
         movePlayer(s, i, to, nx, ny);
         s.pushTicks = 0;
         s.events |= EV_PUSH;

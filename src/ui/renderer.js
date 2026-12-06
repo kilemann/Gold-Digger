@@ -19,6 +19,10 @@ const CHUTE_MS = 220; // fallskjermen folder seg ut
 const POCKET_MS = 520;
 
 const MIN_TILE = 22; // CSS-piksler – under dette scroller kameraet i stedet for å krympe
+// Zoomnivåer: hvor mange rader som skal synes i høyden (siste = hele brettet)
+export const ZOOM_ROWS = [8, 11, 15, 99];
+export const ZOOM_DEFAULT = 1;
+const MIN_COLS = 9; // vis alltid minst så mange kolonner i bredden (smal mobil)
 
 const PAL = {
   empty: '#140d08',
@@ -40,14 +44,28 @@ export function createRenderer(canvas) {
   let viewW = 0;
   let viewH = 0;
 
+  let zoom = ZOOM_DEFAULT;
+  let lastCols = 40;
+  let lastRows = 22;
+
+  function setZoom(z) {
+    zoom = Math.max(0, Math.min(ZOOM_ROWS.length - 1, z));
+    resize(lastCols, lastRows);
+    return zoom;
+  }
+
   function resize(cols, rows) {
+    lastCols = cols; lastRows = rows;
     const r = canvas.parentElement.getBoundingClientRect();
     dpr = Math.min(window.devicePixelRatio || 1, 3);
     viewW = Math.max(1, Math.floor(r.width));
     viewH = Math.max(1, Math.floor(r.height));
-    const fit = Math.floor(Math.min(viewW / cols, viewH / rows));
-    // Får ikke hele brettet plass (typisk mobil på høykant)? Fyll høyden og scroll sideveis.
-    tile = fit >= MIN_TILE ? fit : Math.max(MIN_TILE, Math.floor(viewH / rows));
+    // Hele brettet: største flis som får plass (men aldri mindre enn MIN_TILE)
+    const fitAll = Math.floor(Math.min(viewW / cols, viewH / rows));
+    const whole = fitAll >= MIN_TILE ? fitAll : Math.max(MIN_TILE, Math.floor(viewH / rows));
+    // Zoom: ønsket antall rader i høyden, men minst MIN_COLS kolonner i bredden
+    const want = Math.min(viewH / Math.min(ZOOM_ROWS[zoom], rows), viewW / MIN_COLS);
+    tile = Math.max(whole, Math.floor(want));
     canvas.width = Math.floor(viewW * dpr);
     canvas.height = Math.floor(viewH * dpr);
     canvas.style.width = viewW + 'px';
@@ -132,12 +150,18 @@ export function createRenderer(canvas) {
   };
 
   // ---------- Animasjonstilstand (kun UI) ----------
-  const anim = { act: A_NONE, dir: 0, t0: 0, face: 1, step: false, pocketT0: -1e9, chuteT0: -1e9 };
+  const anim = { act: A_NONE, dir: 0, t0: 0, face: 1, step: false, pocketT0: -1e9, chuteT0: -1e9,
+    fromX: 0, fromY: 0, toX: 0, toY: 0, dug: false };
   let fx = [];   // partikler: jordsmuler, gullglimt, poeng-tekst (i rutenett-koordinater)
 
   /** Kalles av main etter hver tick, så animasjonen følger det motoren faktisk gjorde. */
   function onTick(state, now) {
     const act = state.act;
+    // Myk bevegelse: husk hvor spilleren var før denne ticken
+    anim.fromX = anim.toX; anim.fromY = anim.toY;
+    anim.toX = state.px; anim.toY = state.py;
+    if (Math.abs(anim.toX - anim.fromX) + Math.abs(anim.toY - anim.fromY) > 1) { anim.fromX = anim.toX; anim.fromY = anim.toY; }
+    anim.dug = act === A_DIG;
     if (state.actDir === DIR_LEFT) anim.face = -1;
     else if (state.actDir === DIR_RIGHT) anim.face = 1;
     if (act === A_NONE || act === A_BLOCKED) {
@@ -261,7 +285,10 @@ export function createRenderer(canvas) {
     ctx.fillRect(x + tile * 0.2, top, Math.max(1, rail * 0.4), bot - top);
   }
 
-  function resetFx() { fx = []; anim.act = A_NONE; anim.pocketT0 = -1e9; anim.chuteT0 = -1e9; }
+  function resetFx(state) {
+    fx = []; anim.act = A_NONE; anim.pocketT0 = -1e9; anim.chuteT0 = -1e9; anim.dug = false;
+    if (state) { anim.fromX = anim.toX = state.px; anim.fromY = anim.toY = state.py; }
+  }
 
   // ---------- Tegning per frame ----------
   function draw(state, opts) {
@@ -271,10 +298,14 @@ export function createRenderer(canvas) {
     const H = rows * tile;
 
     // Kamera: følg spilleren når brettet er større enn visningen, ellers sentrer.
-    const targetX = W <= viewW ? (W - viewW) / 2 : clamp(state.px * tile + tile / 2 - viewW / 2, 0, W - viewW);
-    const targetY = H <= viewH ? (H - viewH) / 2 : clamp(state.py * tile + tile / 2 - viewH / 2, 0, H - viewH);
-    camX += (targetX - camX) * (opts.snapCamera ? 1 : 0.2);
-    camY += (targetY - camY) * (opts.snapCamera ? 1 : 0.2);
+    // Interpolert posisjon mellom forrige og nåværende tick (alpha 0..1) gir myk bevegelse
+    const k = opts.alpha;
+    const pxF = anim.fromX + (anim.toX - anim.fromX) * k;
+    const pyF = anim.fromY + (anim.toY - anim.fromY) * k;
+    const targetX = W <= viewW ? (W - viewW) / 2 : clamp(pxF * tile + tile / 2 - viewW / 2, 0, W - viewW);
+    const targetY = H <= viewH ? (H - viewH) / 2 : clamp(pyF * tile + tile / 2 - viewH / 2, 0, H - viewH);
+    camX += (targetX - camX) * (opts.snapCamera ? 1 : 0.25);
+    camY += (targetY - camY) * (opts.snapCamera ? 1 : 0.25);
     const ox = Math.round(-camX);
     const oy = Math.round(-camY);
 
@@ -296,8 +327,13 @@ export function createRenderer(canvas) {
       for (let x = x0; x <= x1; x++) {
         const i = y * cols + x;
         const t = type[i];
-        const px = ox + x * tile;
-        const py = oy + y * tile;
+        let px = ox + x * tile;
+        let py = oy + y * tile;
+        // Stein/gull som flyttet seg denne ticken glir inn fra ruta den kom fra
+        if ((t === T_ROCK || t === T_GOLD) && (flags[i] & F_MOVED) && aux[i]) {
+          px -= DX[aux[i]] * (1 - k) * tile;
+          py -= DY[aux[i]] * (1 - k) * tile;
+        }
         let spr = null;
         switch (t) {
           case T_EMPTY: break;
@@ -332,8 +368,14 @@ export function createRenderer(canvas) {
     // Eget lag: spilleren og effekter over alle fliser
     const now = opts.now;
     if (state.playerAlive && !state.exited && type[state.py * cols + state.px] === T_PLAYER) {
+      // Jorda han graver seg inn i smuldrer bort mens han beveger seg inn
+      if (anim.dug && k < 1) {
+        ctx.globalAlpha = 1 - k;
+        ctx.drawImage(sprite('dirt', drawDirt), ox + anim.toX * tile, oy + anim.toY * tile, tile, tile);
+        ctx.globalAlpha = 1;
+      }
       if (state.climbing) drawLadder(ox, oy, state);
-      drawMiner(ctx, ox + state.px * tile, oy + state.py * tile, tile, playerPose(state, now));
+      drawMiner(ctx, ox + pxF * tile, oy + pyF * tile, tile, playerPose(state, now));
     }
     drawFx(ox, oy, now, state);
   }
@@ -359,7 +401,10 @@ export function createRenderer(canvas) {
     ctx.fillStyle = '#7cf'; ctx.fillText(s, px + 2, py + 1);
   }
 
-  return { resize, draw, onTick, resetFx, get tile() { return tile; } };
+  /** Etter pause: ikke spill av siste bevegelse på nytt */
+  function settle() { anim.fromX = anim.toX; anim.fromY = anim.toY; }
+
+  return { resize, draw, onTick, resetFx, settle, setZoom, get zoom() { return zoom; }, get tile() { return tile; } };
 }
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }

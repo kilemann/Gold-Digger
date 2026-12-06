@@ -6,7 +6,7 @@ import {
 } from './engine/constants.js';
 import { createGame, tick, restartGame, loadLevel, isExitOpen, secondsLeft, giveUp } from './engine/game.js';
 import { COLS, ROWS } from './engine/levels.js';
-import { createRenderer } from './ui/renderer.js';
+import { createRenderer, ZOOM_DEFAULT } from './ui/renderer.js';
 import { createControls } from './ui/controls.js';
 
 const $ = (id) => document.getElementById(id);
@@ -36,6 +36,8 @@ function onAction(a) {
     }
     return;
   }
+  if (a === 'zoomIn') { setZoom(renderer.zoom - 1); return; }
+  if (a === 'zoomOut') { setZoom(renderer.zoom + 1); return; }
   if (a === 'debug') { debug = !debug; $('btnDebug').setAttribute('aria-pressed', String(debug)); return; }
   if (a === 'any') {
     if (game.state === S_GAME_OVER || game.state === S_WON) { restartGame(game); resetView(); return; }
@@ -47,7 +49,7 @@ function setPaused(p) {
   paused = p;
   $('overlay').hidden = !p;
   if (p && game.state === S_PLAYING) setOverlay('Pause', 'Trykk en retning eller mellomrom for å fortsette.');
-  if (!p) { controls.clear(); last = performance.now(); acc = 0; }
+  if (!p) { controls.clear(); renderer.settle(); last = performance.now(); acc = 0; }
   $('btnPause').textContent = p ? 'Fortsett' : 'Pause';
 }
 
@@ -66,7 +68,7 @@ function showIntro() {
 
 // Etter manuell restart/brettbytte: synk det UI-et har vist, så vi ikke viser intro to ganger.
 function resetView() {
-  renderer.resetFx();
+  renderer.resetFx(game);
   shownState = game.state;
   shownLevel = game.levelIndex;
   snap = true;
@@ -103,7 +105,7 @@ function onStateChange() {
       setOverlay('Alle brett klart!', `Sluttpoeng: ${game.score}. Trykk en retning for å spille igjen.`);
       break;
     case S_PLAYING: // nytt forsøk eller nytt brett
-      renderer.resetFx();
+      renderer.resetFx(game);
       snap = true;
       showIntro();
       break;
@@ -129,13 +131,29 @@ function loop(now) {
     }
   }
   frame++;
-  renderer.draw(game, { debug, frame, now, snapCamera: snap });
+  // alpha: hvor langt vi er kommet mot neste tick (0..1) – brukes til myk bevegelse
+  const alpha = paused ? 1 : Math.min(1, acc / TICK_MS);
+  renderer.draw(game, { debug, frame, now, alpha, snapCamera: snap });
   snap = false;
   hud();
   requestAnimationFrame(loop);
 }
 
 function fit() { renderer.resize(COLS, ROWS); snap = true; }
+
+// ---------- Zoom (huskes i denne nettleseren) ----------
+function setZoom(z) {
+  const v = renderer.setZoom(z);
+  snap = true;
+  $('zoomIn').disabled = v === 0;
+  $('zoomOut').disabled = v === 3;
+  try { localStorage.setItem('gd-zoom', String(v)); } catch (_) { /* ikke tilgjengelig */ }
+}
+let savedZoom = ZOOM_DEFAULT;
+try { const z = parseInt(localStorage.getItem('gd-zoom'), 10); if (z >= 0 && z <= 3) savedZoom = z; } catch (_) { /* ignorer */ }
+$('zoomIn').addEventListener('click', (e) => { e.stopPropagation(); onAction('zoomIn'); });
+$('zoomOut').addEventListener('click', (e) => { e.stopPropagation(); onAction('zoomOut'); });
+$('stage').addEventListener('wheel', (e) => { e.preventDefault(); onAction(e.deltaY < 0 ? 'zoomIn' : 'zoomOut'); }, { passive: false });
 new ResizeObserver(fit).observe($('stage'));
 document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && game.state === S_PLAYING) setPaused(true); });
 
@@ -162,5 +180,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 window.gd = { game };
 
 fit();
+setZoom(savedZoom);
 resetView();
 requestAnimationFrame(loop);

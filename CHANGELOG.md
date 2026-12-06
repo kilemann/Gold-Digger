@@ -1,5 +1,12 @@
 # Endringslogg – Gold Digger
 
+## 0.4.0 – 2026-12-06
+- **Sitter fast = mister et liv:** ny `engine/stuck.js`. Når verden står helt stille og ingen posisjon spilleren kan nå (gå, falle, hoppe 1, stige) har noe å grave, en stein å dytte eller en åpen utgang, mister han et liv etter 2 s («Sitter fast!»). Søket er bevisst rausere enn spillet, så det dreper aldri noen som kunne kommet seg ut. Kjørt mot 400 tilfeldige spill uten feilaktige dommer.
+- **Myk bevegelse:** spiller, steiner og gull glir mellom rutene i stedet for å hoppe (interpolasjon mellom ticks, `alpha`). Kameraet følger den myke posisjonen. Jord spilleren graver seg inn i smuldrer bort. Fysikken er uendret – fortsatt 7 ticks/s og helt deterministisk.
+- Motoren lagrer flytteretning for stein/gull i `aux` når de flytter seg (kun for animasjon).
+- **Zoom:** 4 nivåer (8, 11, 15 rader eller hele brettet), standard 11 rader. Knapper +/− oppe til høyre på brettet, tastene +/− eller musehjul. Valget huskes i nettleseren.
+- 45 motortester (11 nye).
+
 ## 0.3.0 – 2026-12-05
 Tyngdekraft på spilleren.
 - Nytt valg per brett: `playerGravity: true` (på i begge testbrettene). Med `false` virker alt som før.

@@ -47,5 +47,11 @@ Slås på per brett med `playerGravity: true`. Spillerens tilstand ligger i spil
 - Graving oppover gir stige (`climbing`), som forsvinner ved sidelengs bevegelse.
 - Knusing: fallende stein over spiller knuser bare når spilleren ikke selv faller.
 
+## Sitter fast (fra 0.4.0)
+`engine/stuck.js` gjør et bredde-først-søk over posisjoner spilleren kan nå når verden står stille. Finnes det ingenting å grave, dytte eller gå ut gjennom, teller `stuckTicks` opp, og etter `STUCK_TICKS` mister han et liv.
+
+## Myk animasjon
+Fysikken går i hele ruter (7 ticks/s). Rendereren interpolerer mellom forrige og nåværende posisjon med `alpha = akkumulator / tick-tid`, så alt glir. Stein/gull som flyttet seg har retningen i `aux` og `F_MOVED` satt.
+
 ## Amiga-porten
 Motoren er skrevet bevisst «C-aktig»: flate byte-arrayer, bare heltall, ingen allokering i tick, ingen closures i fysikken. `physics.js` kan oversettes nesten linje for linje til C (VBCC/GCC m68k) eller assembler. Brett-teksten blir `dc.b`/`INCBIN`. Renderer og kontroller skrives på nytt for Amiga (blitter + joystick), motoren gjenbrukes.
