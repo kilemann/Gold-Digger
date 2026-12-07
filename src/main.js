@@ -9,6 +9,7 @@ import { COLS, ROWS } from './engine/levels.js';
 import { createRenderer, ZOOM_DEFAULT } from './ui/renderer.js';
 import { createControls } from './ui/controls.js';
 import { createSound } from './ui/sound.js';
+import { createHaptics } from './ui/haptics.js';
 import { createRecorder, makeReport, parseReport, decodeInputs, LETTERS } from './engine/replay.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,7 +27,8 @@ let snap = true;
 let shownState = -1;
 let shownLevel = -1;
 
-const controls = createControls({ pad: $('pad'), onAction });
+const haptics = createHaptics();
+const controls = createControls({ pad: $('pad'), onAction, haptics });
 const sound = createSound();
 const recorder = createRecorder();
 let replay = null; // { list, i, attempt } under avspilling av en feilrapport
@@ -96,6 +98,8 @@ function hud() {
   $('hTime').parentElement.classList.toggle('low', t <= 20 && game.state === S_PLAYING);
   $('hLives').textContent = '♥'.repeat(Math.max(0, game.lives)) || '–';
   $('hScore').textContent = String(game.score).padStart(5, '0');
+  $('hDia').textContent = `${game.diamonds}/${game.diamondTotal}`;
+  $('hDia').parentElement.classList.toggle('done', game.diamondTotal > 0 && game.diamonds === game.diamondTotal);
 }
 
 function onStateChange() {
@@ -107,7 +111,7 @@ function onStateChange() {
       setOverlay(game.deathReason, game.lives > 1 ? 'Du mister ett liv. Brettet starter på nytt.' : 'Siste liv brukt opp …');
       break;
     case S_LEVEL_DONE:
-      setOverlay('Brett fullført!', `Tidsbonus lagt til. Poeng: ${game.score}`);
+      setOverlay('Brett fullført!', `Diamanter: ${game.diamonds} av ${game.diamondTotal}. Unnslapp: ${game.dodges}. Tidsbonus lagt til. Poeng: ${game.score}`);
       break;
     case S_GAME_OVER:
       setOverlay('Game over', `Poeng: ${game.score}. Trykk en retning for å prøve igjen.`);
@@ -168,6 +172,7 @@ function loop(now) {
       tick(game, dir);
       renderer.onTick(game, now);
       sound.onTick(game, secondsLeft(game));
+      haptics.onTick(game);
       if (!replay && (game.state === S_DYING || game.state === S_LEVEL_DONE)) recorder.note(game, game.state === S_DYING ? game.deathReason : 'Fullført');
       if (replay && (replay.i >= replay.list.length || game.attempt !== replay.attempt)) { endReplay(); break; }
       acc -= TICK_MS;
@@ -247,8 +252,19 @@ function showMute() {
   $('muteX').style.display = sound.muted ? '' : 'none';
   $('muteWave').style.display = sound.muted ? 'none' : '';
 }
-$('btnMute').addEventListener('click', () => { sound.setMuted(!sound.muted); showMute(); });
+$('btnMute').addEventListener('click', () => { sound.setMuted(!sound.muted); showMute(); syncSettings(); });
 showMute();
+
+// ---------- Innstillinger i (i)-dialogen ----------
+function syncSettings() {
+  $('optSound').checked = !sound.muted;
+  $('optVib').checked = haptics.enabled;
+  $('optVib').disabled = !haptics.supported;
+  $('vibNote').hidden = haptics.supported;
+}
+$('optSound').addEventListener('change', (e) => { sound.setMuted(!e.target.checked); showMute(); });
+$('optVib').addEventListener('change', (e) => haptics.setEnabled(e.target.checked));
+syncSettings();
 $('overlay').addEventListener('click', () => onAction('any'));
 $('ver').textContent = 'v' + VERSION;
 $('infoVer').textContent = VERSION;

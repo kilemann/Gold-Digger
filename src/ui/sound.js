@@ -4,7 +4,7 @@
 // kan gjenbrukes 1:1 på Amiga (Paula-samples trigget av de samme hendelsene).
 
 import { A_JUMP, A_STRAIN, S_DYING, S_LEVEL_DONE, S_GAME_OVER } from '../engine/constants.js';
-import { EV_DIG, EV_GOLD, EV_PUSH, EV_LAND, EV_EXPLODE } from '../engine/physics.js';
+import { EV_DIG, EV_GOLD, EV_PUSH, EV_LAND, EV_EXPLODE, EV_DIAMOND, EV_DODGE } from '../engine/physics.js';
 
 export function createSound() {
   let ctx = null;
@@ -73,6 +73,8 @@ export function createSound() {
   // ---------- effekter ----------
   const fx = {
     dig() { hiss(0.09, 0.35, 'bandpass', 900, 400, 0, 1.2); tone('square', 140, 90, 0.05, 0.06); },
+    diamond() { [1568, 2093, 2637, 3136].forEach((f, k) => tone('sine', f, f, 0.22, 0.16, k * 0.06)); tone('triangle', 784, 784, 0.4, 0.12); },
+    dodge() { hiss(0.18, 0.18, 'bandpass', 2400, 600, 0, 0.8); tone('triangle', 660, 990, 0.12, 0.12, 0.05); },
     gold() { tone('triangle', 880, 880, 0.09, 0.28); tone('triangle', 1320, 1320, 0.16, 0.25, 0.07); tone('sine', 2640, 2640, 0.12, 0.06, 0.07); },
     push() { hiss(0.16, 0.3, 'lowpass', 500, 200); tone('sine', 70, 55, 0.14, 0.25); },
     strain() { hiss(0.05, 0.08, 'lowpass', 300, 300); },
@@ -100,8 +102,10 @@ export function createSound() {
       const ev = s.events;
       if (ev & EV_EXPLODE) play('explode');
       else if (ev & EV_LAND) play('land');
-      if (ev & EV_GOLD) play('gold');
+      if (ev & EV_DIAMOND) play('diamond');
+      else if (ev & EV_GOLD) play('gold');
       else if (ev & EV_DIG) play('dig');
+      if (ev & EV_DODGE) play('dodge');
       if (ev & EV_PUSH) play('push');
       else if (s.act === A_STRAIN) play('strain');
       if (s.act === A_JUMP && s.rise > 0) play('jump');

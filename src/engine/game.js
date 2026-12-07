@@ -41,6 +41,10 @@ export function createGame(levels = LEVELS) {
     fallRows: 0,
     stuckTicks: 0,   // hvor lenge spilleren har sittet fast
     attempt: 0,      // øker hver gang et brett lastes (brukes av opptak)
+    diamonds: 0,     // diamanter tatt på dette brettet
+    diamondTotal: 0,
+    dodges: 0,       // antall ganger spilleren unnslapp noe som falt
+    leftIdx: -1,     // ruta spilleren gikk ut av denne ticken (intern)
   };
   loadLevel(s, 0);
   return s;
@@ -58,6 +62,10 @@ export function loadLevel(s, index) {
   s.gold = 0;
   s.required = lv.required;
   s.goldTotal = countType(grid, 3);
+  s.diamonds = 0;
+  s.diamondTotal = countType(grid, 9);
+  s.dodges = 0;
+  s.leftIdx = -1;
   s.timeTicks = lv.time * TICK_RATE;
   s.tickCount = 0;
   s.pushTicks = 0;

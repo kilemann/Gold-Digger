@@ -1,7 +1,7 @@
 // Gold Digger – motor-konstanter
 // Alt her er rene heltall slik at det kan oversettes 1:1 til C / m68k (#define / EQU).
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 // ---- Celletyper (1 byte per celle) ----
 export const T_EMPTY = 0;
@@ -13,8 +13,9 @@ export const T_STEEL = 5;     // stålvegg – kantvegg, flat, uknuselig
 export const T_PLAYER = 6;
 export const T_EXIT = 7;      // lukket/åpen avgjøres av spilltilstand (gold >= required)
 export const T_EXPLODE = 8;   // kortvarig eksplosjon (teller i cell-data)
+export const T_DIAMOND = 9;   // diamant – faller/ruller som gull, ekstrapoeng, ikke del av gullkravet
 
-export const TYPE_NAMES = ['EMPTY', 'DIRT', 'ROCK', 'GOLD', 'WALL', 'STEEL', 'PLAYER', 'EXIT', 'EXPLODE'];
+export const TYPE_NAMES = ['EMPTY', 'DIRT', 'ROCK', 'GOLD', 'WALL', 'STEEL', 'PLAYER', 'EXIT', 'EXPLODE', 'DIAMOND'];
 
 // ---- Flagg (1 byte per celle, bitmaske) ----
 export const F_FALLING = 1;   // objektet var i fritt fall forrige tick (kan knuse)
@@ -54,6 +55,8 @@ export const STUCK_TICKS = 14;       // 2 s uten mulig utvei før spilleren mist
 
 // ---- Poeng ----
 export const SCORE_GOLD = 10;
+export const SCORE_DIAMOND = 100;
+export const SCORE_DODGE = 5;     // unnslapp en fallende stein/gull/diamant
 export const SCORE_TIME_BONUS = 1;   // per sekund igjen på klokka
 
 // ---- Spilltilstander ----

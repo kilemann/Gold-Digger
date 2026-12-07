@@ -11,14 +11,14 @@
 // Kun heltall og faste arrayer – lett å porte.
 
 import {
-  JUMP_HEIGHT, T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_EXIT, T_EXPLODE, F_FALLING,
+  JUMP_HEIGHT, T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_EXIT, T_EXPLODE, T_DIAMOND, F_FALLING,
 } from './constants.js';
 import { getType } from './grid.js';
 
 const STAND = 1; // kan stå her (fast grunn eller stige)
 const HANG = 2;  // henger her etter et hopp
 
-function isRounded(t) { return t === T_ROCK || t === T_GOLD || t === T_WALL; }
+function isRounded(t) { return t === T_ROCK || t === T_GOLD || t === T_DIAMOND || t === T_WALL; }
 
 /** Står verden stille? (ingen ting faller, ruller eller eksploderer) */
 export function worldIsStatic(g) {
@@ -28,7 +28,7 @@ export function worldIsStatic(g) {
       const i = y * cols + x;
       const t = type[i];
       if (t === T_EXPLODE) return false;
-      if (t !== T_ROCK && t !== T_GOLD) continue;
+      if (t !== T_ROCK && t !== T_GOLD && t !== T_DIAMOND) continue;
       if (flags[i] & F_FALLING) return false;
       const below = getType(g, x, y + 1);
       if (below === T_EMPTY) return false;
@@ -50,7 +50,7 @@ function at(s, x, y) {
 /** Kan spilleren påvirke noe fra (x,y) i retning dx? (grave, plukke, dytte, gå ut) */
 function canInteract(s, x, y, dx, dy, standing) {
   const t = at(s, x + dx, y + dy);
-  if (t === T_DIRT || t === T_GOLD) return true;
+  if (t === T_DIRT || t === T_GOLD || t === T_DIAMOND) return true;
   if (t === T_EXIT && s.gold >= s.required) return true;
   if (t === T_ROCK && dy === 0 && standing) {
     return at(s, x + 2 * dx, y) === T_EMPTY && at(s, x + dx, y + 1) !== T_EMPTY;

@@ -15,7 +15,7 @@ const KEYMAP = {
   ArrowRight: DIR_RIGHT, KeyD: DIR_RIGHT,
 };
 
-export function createControls({ pad, onAction }) {
+export function createControls({ pad, onAction, haptics }) {
   const keyStack = [];     // retninger fra tastatur, sist trykt øverst
   let padDir = DIR_NONE;
   let queued = DIR_NONE;
@@ -81,7 +81,7 @@ export function createControls({ pad, onAction }) {
       setPadVisual(d);
       if (d !== DIR_NONE) {
         press(d);
-        if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* ignorer */ } }
+        if (haptics) haptics.tap();
       }
     }
   }

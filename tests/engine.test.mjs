@@ -19,7 +19,7 @@ function mk(map, extra = {}) {
   const cols = map[0].length;
   const { grid, px, py } = parseLevel(map, cols, map.length);
   return { grid, px, py, gold: 0, required: 99, score: 0, pushTicks: 0,
-    playerAlive: true, exited: false, events: 0, ...extra };
+    playerAlive: true, exited: false, events: 0, diamonds: 0, dodges: 0, leftIdx: -1, ...extra };
 }
 const at = (s, x, y) => s.grid.type[y * s.grid.cols + x];
 const fl = (s, x, y) => s.grid.flags[y * s.grid.cols + x];
@@ -544,4 +544,67 @@ test('opptak: holder bare de siste 3 forsøkene, og ser når brettet er endret',
 
 test('opptak: ugyldig kode gir forståelig feil', () => {
   assert.throws(() => parseReport('hei'), /GD1-/);
+});
+
+/* ---------------- 0.7.0: diamanter og unnslapp-poeng ---------------- */
+import { T_DIAMOND, SCORE_DIAMOND, SCORE_DODGE } from '../src/engine/constants.js';
+import { EV_DIAMOND, EV_DODGE } from '../src/engine/physics.js';
+
+test('diamant: plukkes opp, gir poeng og teller ikke mot gullkravet', () => {
+  const s = mk(['######', '#PD..#', '#....#', '######']);
+  stepPhysics(s, DIR_RIGHT);
+  assert.equal(s.diamonds, 1); assert.equal(s.gold, 0);
+  assert.equal(s.score, SCORE_DIAMOND); assert.ok(s.events & EV_DIAMOND);
+});
+
+test('diamant: faller, ruller og knuser som gull', () => {
+  const s = mk(['#####', '# D #', '#   #', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_NONE); stepPhysics(s, DIR_NONE);
+  assert.equal(s.playerAlive, false);
+  const r = mk(['#######', '#  D  #', '#  o  #', '#P....#', '#######']);
+  stepPhysics(r, DIR_NONE);
+  assert.equal(at(r, 2, 1), T_DIAMOND);
+});
+
+test('unnslapp: går man unna en fallende stein, gir det poeng', () => {
+  const s = mk(['#####', '# o #', '#   #', '# P #', '#. .#', '#####']);
+  stepPhysics(s, DIR_NONE);                 // steinen begynner å falle
+  stepPhysics(s, DIR_LEFT);                 // spilleren går unna, steinen faller ned der han sto
+  assert.ok(s.playerAlive);
+  assert.ok(s.events & EV_DODGE);
+  assert.equal(s.dodges, 1); assert.equal(s.score, SCORE_DODGE);
+});
+
+test('unnslapp: ingen poeng for stein som ligger i ro og så faller etter deg', () => {
+  const s = mk(['#####', '# o #', '# P #', '#. .#', '#####']);
+  stepPhysics(s, DIR_LEFT);                 // steinen lå i ro oppå ham
+  assert.equal(s.dodges, 0); assert.equal(s.score, 0);
+});
+
+test('unnslapp: ingen poeng mens spilleren selv faller med steinen bak seg', () => {
+  const s = mkG(['#####', '# o #', '# P #', '#   #', '#   #', '#   #', '#...#', '#####']);
+  for (let k = 0; k < 4; k++) stepPhysics(s, DIR_NONE);
+  assert.equal(s.dodges, 0);
+});
+
+test('brett 1: tunnelgåten kan løses – to steiner i hull, så diamanten', () => {
+  const g = createGame(); g.lives = 99;
+  const G = g.grid; const i = (x, y) => y * G.cols + x;
+  // sett spilleren inn i tunnelen rett til venstre for første stein
+  G.type[i(g.px, g.py)] = T_EMPTY; G.type[i(20, 10)] = T_PLAYER; g.px = 20; g.py = 10;
+  for (let k = 0; k < 40 && g.px < 38; k++) tick(g, DIR_RIGHT);
+  assert.equal(at(g, 27, 11), T_ROCK, 'stein 1 i hull 1');
+  assert.equal(at(g, 36, 11), T_ROCK, 'stein 2 i hull 2');
+  assert.equal(g.diamonds, 1);
+  assert.ok(g.playerAlive);
+});
+
+test('diamanter: brett 1 har 2, brett 2 har 3', () => {
+  assert.equal(createGame([LEVELS[0]]).diamondTotal, 2);
+  assert.equal(createGame([LEVELS[1]]).diamondTotal, 3);
+});
+
+test('sitter fast: diamant innen rekkevidde = ikke fast', () => {
+  const g = lvl(['#######', '#WWWWW#', '#WPDXW#', '#WWWWW#', '#.*...#', '#######']);
+  assert.equal(isPlayerStuck(g), false);
 });

@@ -1,5 +1,15 @@
 # Endringslogg – Gold Digger
 
+## 0.7.0 – 2026-12-07
+- **Diamanter** (ny celletype `T_DIAMOND`, tegn `D`): faller, ruller og knuser som gull, gir 100 poeng, teller ikke mot gullkravet. Egen glitrende tegning, blå «+100», egen lyd og vibrasjon. HUD viser Diamant x/y, og «Brett fullført» viser hvor mange du fant.
+  - Brett 1 (2): innerst i tunnelen – to steiner må dyttes ned i hull i gulvet i riktig rekkefølge (nye hull i rad 11) – og inne i murboksen under to steiner.
+  - Brett 2 (3): på toppen av steinpyramiden, i murkoppen i hulen (fall inn, gå unna steinene, hopp 2 ut) og under steinsøylen til høyre.
+- **Unnslapp-poeng:** 5 poeng («Puh! +5») når noe som allerede faller, faller ned i ruta du nettopp gikk ut av. Ikke for steiner som lå i ro, og ikke mens du selv faller. Antallet vises ved fullført brett.
+- **Vibrasjon** (`ui/haptics.js`): styrekors, gull, diamant, unnslapp, knusing og fullført brett. Kan skrus av i (i) → Innstillinger, sammen med lyd. iPhone-nettlesere støtter ikke vibrasjon – det står da i innstillingene.
+- Tunnelen i brett 1 kunne ikke fullføres før (steinen ble sittende fast mot gull) – nå løsbar.
+- Feilrapporter fra 0.6.0 for brett 1 og 2 spilles av med varsel om at brettet er endret.
+- 63 motortester (8 nye, blant annet at tunnelgåten kan løses).
+
 ## 0.6.0 – 2026-12-06
 - **Feilrapport:** spillet tar opp input per tick for de 3 siste forsøkene (`engine/replay.js`). I (i)-dialogen: «Lag feilrapport» gir en kort kode (`GD1-…`) som kan kopieres eller deles. Fordi motoren er deterministisk, spilles den av nøyaktig likt.
 - «Spill av en kode» i samme dialog viser opptaket i spillet (merket «Avspilling»).

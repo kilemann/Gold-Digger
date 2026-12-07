@@ -1,6 +1,6 @@
 {
   "name": "gold-digger",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Grave- og fysikkspill i Boulder Dash-tradisjonen (PWA).",

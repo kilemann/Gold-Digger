@@ -21,7 +21,8 @@
 //  samlet som én kolonne (cellen under er allerede tømt når cellen over skannes).
 
 import {
-  T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE,
+  T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE, T_DIAMOND,
+  SCORE_DIAMOND, SCORE_DODGE,
   F_FALLING, F_MOVED, DIR_NONE, DIR_UP, DX, DY,
   PUSH_DELAY, EXPLODE_TICKS, SCORE_GOLD, JUMP_HANG_TICKS, JUMP_HEIGHT, DIR_LEFT, DIR_RIGHT, DIR_DOWN,
   A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, A_FALL, A_JUMP, A_HANG, A_CLIMB,
@@ -35,10 +36,12 @@ export const EV_PUSH = 4;
 export const EV_LAND = 8;
 export const EV_EXPLODE = 16;
 export const EV_EXIT = 32;
+export const EV_DIAMOND = 64;
+export const EV_DODGE = 128;   // spilleren gikk unna en fallende ting som ellers ville truffet ham
 
 function isRounded(t) {
-  // Stein, gull og murvegg er "runde" – ting ruller av dem. Stål, jord, spiller er flate.
-  return t === T_ROCK || t === T_GOLD || t === T_WALL;
+  // Stein, gull, diamant og murvegg er "runde" – ting ruller av dem. Stål, jord, spiller er flate.
+  return t === T_ROCK || t === T_GOLD || t === T_DIAMOND || t === T_WALL;
 }
 
 function explode(s, cx, cy) {
@@ -64,6 +67,13 @@ function updateFaller(s, x, y, i) {
   // 1) Fritt fall
   if (below === T_EMPTY) {
     const to = i + cols;
+    // Unnslapp: noe som allerede falt, faller ned i ruta spilleren nettopp gikk ut av.
+    // (Spilleren skannes før tingen over ham, så han rakk å gå – det gir poeng.)
+    if (to === s.leftIdx && (g.flags[i] & F_FALLING) && !(s.events & EV_DODGE)) {
+      s.dodges++;
+      s.score += SCORE_DODGE;
+      s.events |= EV_DODGE;
+    }
     moveCell(g, i, to);
     g.flags[to] |= F_FALLING | F_MOVED;
     g.aux[to] = DIR_DOWN; // flytteretning – kun for myk animasjon i renderer
@@ -217,6 +227,13 @@ function playerAction(s, x, y, i, dir, supported) {
       s.events |= EV_GOLD;
       s.act = A_GOLD;
       break;
+    case T_DIAMOND:
+      s.diamonds++;
+      s.score += SCORE_DIAMOND;
+      movePlayer(s, i, to, nx, ny);
+      s.events |= EV_DIAMOND;
+      s.act = A_GOLD;
+      break;
     case T_EXIT:
       if (s.gold >= s.required) {
         g.type[i] = T_EMPTY;
@@ -258,6 +275,9 @@ function playerAction(s, x, y, i, dir, supported) {
       break; // vegg, stål, eksplosjon: blokkert
   }
 
+  // Husk ruta han gikk ut av (for "unnslapp"-poeng) – bare ved egen bevegelse, ikke fall
+  if (s.px !== x || s.py !== y) s.leftIdx = i;
+
   // Tyngdekraft: hopp, stige og hva som skjer med stigen etter bevegelsen
   if (s.gravity && (s.px !== x || s.py !== y)) {
     if (dy === 0) {
@@ -290,6 +310,7 @@ export function stepPhysics(s, dir) {
   s.events = 0;
   s.act = A_NONE;
   s.actDir = DIR_NONE;
+  s.leftIdx = -1;
 
   // Steg 1: nullstill "flyttet"-flagget
   for (let i = 0; i < flags.length; i++) flags[i] &= ~F_MOVED;
@@ -302,6 +323,7 @@ export function stepPhysics(s, dir) {
       switch (type[i]) {
         case T_ROCK:
         case T_GOLD:
+        case T_DIAMOND:
           updateFaller(s, x, y, i);
           break;
         case T_PLAYER:

@@ -3,12 +3,14 @@
 // uten at motoren merker det.
 
 import {
-  T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE,
+  T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE, T_DIAMOND,
+  SCORE_DIAMOND, SCORE_DODGE,
   F_FALLING, F_MOVED, EXPLODE_TICKS, TICK_RATE, SCORE_GOLD,
   A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, A_FALL, A_JUMP, A_HANG, A_CLIMB,
   DIR_LEFT, DIR_RIGHT, DX, DY,
 } from '../engine/constants.js';
 import { isExitOpen } from '../engine/game.js';
+import { EV_DIAMOND, EV_DODGE } from '../engine/physics.js';
 import { drawMiner } from './miner.js';
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -116,6 +118,23 @@ export function createRenderer(canvas) {
     g.beginPath(); g.moveTo(cx, s * .18); g.lineTo(s * .5, cy); g.lineTo(s * .2, cy); g.closePath(); g.fill();
   };
 
+  const drawDiamond = (g, s) => {
+    // Briljantslipt diamant: krone (øvre trapes) + paviljong (spiss nedover)
+    const cx = s / 2; const top = s * .2; const mid = s * .42; const bot = s * .9;
+    const w = s * .4; const t = s * .2;
+    g.fillStyle = '#1b6f8c';
+    g.beginPath(); g.moveTo(cx - t, top); g.lineTo(cx + t, top); g.lineTo(cx + w, mid);
+    g.lineTo(cx, bot); g.lineTo(cx - w, mid); g.closePath(); g.fill();
+    g.fillStyle = '#5fd8f5';
+    g.beginPath(); g.moveTo(cx - t + 1, top + 1); g.lineTo(cx + t - 1, top + 1); g.lineTo(cx + w - 1.5, mid);
+    g.lineTo(cx, bot - 2); g.lineTo(cx - w + 1.5, mid); g.closePath(); g.fill();
+    g.fillStyle = '#b8f3ff';  // fasetter
+    g.beginPath(); g.moveTo(cx - t + 1, top + 1); g.lineTo(cx, mid); g.lineTo(cx - w + 1.5, mid); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(cx, mid); g.lineTo(cx + w - 1.5, mid); g.lineTo(cx, bot - 2); g.closePath(); g.fillStyle = '#2aa6cf'; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = Math.max(1, s * .03);
+    g.beginPath(); g.moveTo(cx - w + 1.5, mid); g.lineTo(cx + w - 1.5, mid); g.stroke();
+  };
+
   const drawWall = (g, s) => {
     g.fillStyle = PAL.wallMortar; g.fillRect(0, 0, s, s);
     g.fillStyle = PAL.wall;
@@ -164,6 +183,9 @@ export function createRenderer(canvas) {
     anim.dug = act === A_DIG;
     if (state.actDir === DIR_LEFT) anim.face = -1;
     else if (state.actDir === DIR_RIGHT) anim.face = 1;
+    if (state.events & EV_DODGE) {
+      fx.push({ kind: 'text', t0: now, life: 900, x: state.px + 0.5, y: state.py - 0.2, text: 'Puh! +' + SCORE_DODGE, color: '#9fe870' });
+    }
     if (act === A_NONE || act === A_BLOCKED) {
       if (anim.act === A_STRAIN) anim.act = A_NONE;
       return;
@@ -189,12 +211,17 @@ export function createRenderer(canvas) {
       }
     }
     if (act === A_GOLD) {
+      const dia = (state.events & EV_DIAMOND) !== 0;
       anim.pocketT0 = now;
-      fx.push({ kind: 'nugget', t0: now, life: POCKET_MS, x: cx, y: cy });
-      fx.push({ kind: 'text', t0: now, life: 800, x: cx, y: state.py - 0.1, text: '+' + SCORE_GOLD });
-      for (let k = 0; k < 6; k++) {
-        const ang = (k / 6) * Math.PI * 2;
-        fx.push({ kind: 'spark', t0: now + 160, life: 360, x: cx, y: cy - 0.1, vx: Math.cos(ang) * 1.6, vy: Math.sin(ang) * 1.6 });
+      fx.push({ kind: 'nugget', t0: now, life: POCKET_MS, x: cx, y: cy, dia });
+      fx.push({ kind: 'text', t0: now, life: dia ? 1100 : 800, x: cx, y: state.py - 0.1,
+        text: '+' + (dia ? SCORE_DIAMOND : SCORE_GOLD), color: dia ? '#8ee9ff' : '#f5c542' });
+      const n = dia ? 10 : 6;
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * Math.PI * 2;
+        const v = dia ? 2.3 : 1.6;
+        fx.push({ kind: 'spark', t0: now + 160, life: dia ? 520 : 360, x: cx, y: cy - 0.1,
+          vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, c: dia ? '#d8fbff' : '#fff1b0' });
       }
     }
   }
@@ -234,7 +261,7 @@ export function createRenderer(canvas) {
       } else if (f.kind === 'spark') {
         const x = f.x + f.vx * sec; const y = f.y + f.vy * sec;
         ctx.globalAlpha = 1 - k;
-        ctx.fillStyle = '#fff1b0';
+        ctx.fillStyle = f.c || '#fff1b0';
         const r = tile * 0.06 * (1 - k) + 1;
         ctx.fillRect(ox + x * tile - r, oy + y * tile - r / 3, r * 2, r * 0.66);
         ctx.fillRect(ox + x * tile - r / 3, oy + y * tile - r, r * 0.66, r * 2);
@@ -246,10 +273,10 @@ export function createRenderer(canvas) {
         const y = f.y - 0.55 * Math.sin(Math.PI * Math.min(1, k * 1.1)) + (ty - f.y) * e;
         const r = tile * (0.2 - 0.12 * e);
         ctx.globalAlpha = 1;
-        ctx.fillStyle = '#b07d12';
+        ctx.fillStyle = f.dia ? '#1b6f8c' : '#b07d12';
         ctx.beginPath(); ctx.moveTo(ox + x * tile, oy + y * tile - r); ctx.lineTo(ox + x * tile + r, oy + y * tile);
         ctx.lineTo(ox + x * tile, oy + y * tile + r); ctx.lineTo(ox + x * tile - r, oy + y * tile); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#f5c542';
+        ctx.fillStyle = f.dia ? '#8ee9ff' : '#f5c542';
         ctx.beginPath(); ctx.arc(ox + x * tile, oy + y * tile, r * 0.55, 0, Math.PI * 2); ctx.fill();
       } else if (f.kind === 'text') {
         ctx.globalAlpha = k < 0.7 ? 1 : (1 - k) / 0.3;
@@ -257,7 +284,7 @@ export function createRenderer(canvas) {
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const x = ox + f.x * tile; const y = oy + (f.y - k * 0.9) * tile;
         ctx.fillStyle = '#3a2408'; ctx.fillText(f.text, x + 1, y + 1);
-        ctx.fillStyle = '#f5c542'; ctx.fillText(f.text, x, y);
+        ctx.fillStyle = f.color || '#f5c542'; ctx.fillText(f.text, x, y);
         ctx.textAlign = 'start';
       }
     }
@@ -330,7 +357,7 @@ export function createRenderer(canvas) {
         let px = ox + x * tile;
         let py = oy + y * tile;
         // Stein/gull som flyttet seg denne ticken glir inn fra ruta den kom fra
-        if ((t === T_ROCK || t === T_GOLD) && (flags[i] & F_MOVED) && aux[i]) {
+        if ((t === T_ROCK || t === T_GOLD || t === T_DIAMOND) && (flags[i] & F_MOVED) && aux[i]) {
           px -= DX[aux[i]] * (1 - k) * tile;
           py -= DY[aux[i]] * (1 - k) * tile;
         }
@@ -340,6 +367,7 @@ export function createRenderer(canvas) {
           case T_DIRT: spr = sprite('dirt', drawDirt); break;
           case T_ROCK: spr = sprite('rock', drawRock); break;
           case T_GOLD: spr = sprite('gold', drawGold); break;
+          case T_DIAMOND: spr = sprite('diamond', drawDiamond); break;
           case T_WALL: spr = sprite('wall', drawWall); break;
           case T_STEEL: spr = sprite('steel', drawSteel); break;
           case T_EXIT: spr = exitOpen ? sprite('exitO', drawExit(true)) : sprite('exitC', drawExit(false)); break;
@@ -348,12 +376,24 @@ export function createRenderer(canvas) {
           default: break;
         }
         if (spr) ctx.drawImage(spr, px, py, sz, sz);
+        if (t === T_DIAMOND) {
+          // glimt som vandrer, forskjøvet per diamant så de ikke blinker i takt
+          const ph = ((opts.now / 900) + (x * 7 + y * 13) * 0.137) % 1;
+          if (ph < 0.35) {
+            const a = Math.sin((ph / 0.35) * Math.PI);
+            const r = tile * 0.16 * a;
+            const gx = px + tile * 0.62; const gy = py + tile * 0.3;
+            ctx.fillStyle = `rgba(255,255,255,${0.9 * a})`;
+            ctx.fillRect(gx - r, gy - r * 0.12, r * 2, r * 0.24);
+            ctx.fillRect(gx - r * 0.12, gy - r, r * 0.24, r * 2);
+          }
+        }
         if (t === T_EXIT && exitOpen && blink) {
           ctx.fillStyle = 'rgba(200,255,230,.35)'; ctx.fillRect(px, py, sz, sz);
         }
 
         // Visuell skillelinje: fallende stein/gull får fartsstriper og rød ring.
-        if ((t === T_ROCK || t === T_GOLD) && (flags[i] & F_FALLING)) {
+        if ((t === T_ROCK || t === T_GOLD || t === T_DIAMOND) && (flags[i] & F_FALLING)) {
           ctx.strokeStyle = PAL.fall;
           ctx.lineWidth = Math.max(1.5, tile * .07);
           ctx.beginPath(); ctx.arc(px + tile / 2, py + tile * .53, tile * .46, 0, Math.PI * 2); ctx.stroke();
