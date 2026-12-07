@@ -1,5 +1,15 @@
 # Endringslogg – Gold Digger
 
+## 0.8.0 – 2026-12-07
+- **Statistikk som venter på deg:** etter død og fullført brett vises først bare et kort varsel («Knust!», «Brett fullført!») så eksplosjonen/utgangen synes. Når pausen er over, kommer et statistikkort (gull, diamanter, unnslapp, liv igjen / tidsbonus, poeng) som står til du trykker. Trykk de første 0,7 s ignoreres, så et tastetrykk fra spillet ikke hopper over det.
+- Nytt forsøk på samme brett starter rett etter trykket (ingen ekstra intro). Nytt brett viser fortsatt introen. Siste liv går rett til «Game over», som også viser poeng.
+- **Leire** (`c`, rødbrun med striper): hard jord som må hakkes 2 ganger. Første hakk gir sprekk som blir værende. Graving oppover i leire gir stige som vanlig.
+- **Grus** (`s`, gul og kornete): løs jord som raser 1 rute per tick ned i tomrom. Ruller ikke, ingenting ruller av den, og den knuser ikke – den legger seg oppå deg og fyller ruta når du går. Graves som jord.
+- Brett 1: leirlag i rad 6, gruslomme over nedre del. Brett 2: leire over hulen (lengre vei ned til diamanten i koppen), grushaug til høyre.
+- Rettet: steinen som skulle ligge over diamanten i murboksen (brett 1) lå i rad 6. Nå ligger begge steinene over diamanten, med test.
+- Egne smuler, lyder og grafikk for leire og grus. Motoren melder `digType` og tidsbonus (`lastBonus`).
+- 71 motortester (8 nye).
+
 ## 0.7.0 – 2026-12-07
 - **Diamanter** (ny celletype `T_DIAMOND`, tegn `D`): faller, ruller og knuser som gull, gir 100 poeng, teller ikke mot gullkravet. Egen glitrende tegning, blå «+100», egen lyd og vibrasjon. HUD viser Diamant x/y, og «Brett fullført» viser hvor mange du fant.
   - Brett 1 (2): innerst i tunnelen – to steiner må dyttes ned i hull i gulvet i riktig rekkefølge (nye hull i rad 11) – og inne i murboksen under to steiner.

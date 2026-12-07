@@ -11,7 +11,7 @@
 // Kun heltall og faste arrayer – lett å porte.
 
 import {
-  JUMP_HEIGHT, T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_EXIT, T_EXPLODE, T_DIAMOND, F_FALLING,
+  JUMP_HEIGHT, T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_EXIT, T_EXPLODE, T_DIAMOND, T_CLAY, T_SAND, F_FALLING,
 } from './constants.js';
 import { getType } from './grid.js';
 
@@ -28,6 +28,7 @@ export function worldIsStatic(g) {
       const i = y * cols + x;
       const t = type[i];
       if (t === T_EXPLODE) return false;
+      if (t === T_SAND && getType(g, x, y + 1) === T_EMPTY) return false;
       if (t !== T_ROCK && t !== T_GOLD && t !== T_DIAMOND) continue;
       if (flags[i] & F_FALLING) return false;
       const below = getType(g, x, y + 1);
@@ -50,7 +51,7 @@ function at(s, x, y) {
 /** Kan spilleren påvirke noe fra (x,y) i retning dx? (grave, plukke, dytte, gå ut) */
 function canInteract(s, x, y, dx, dy, standing) {
   const t = at(s, x + dx, y + dy);
-  if (t === T_DIRT || t === T_GOLD || t === T_DIAMOND) return true;
+  if (t === T_DIRT || t === T_GOLD || t === T_DIAMOND || t === T_CLAY || t === T_SAND) return true;
   if (t === T_EXIT && s.gold >= s.required) return true;
   if (t === T_ROCK && dy === 0 && standing) {
     return at(s, x + 2 * dx, y) === T_EMPTY && at(s, x + dx, y + 1) !== T_EMPTY;

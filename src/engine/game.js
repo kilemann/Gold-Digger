@@ -45,6 +45,8 @@ export function createGame(levels = LEVELS) {
     diamondTotal: 0,
     dodges: 0,       // antall ganger spilleren unnslapp noe som falt
     leftIdx: -1,     // ruta spilleren gikk ut av denne ticken (intern)
+    digType: 0,      // celletype spilleren gravde gjennom denne ticken (til grafikk/lyd)
+    lastBonus: 0,    // tidsbonus ved sist fullførte brett
   };
   loadLevel(s, 0);
   return s;
@@ -125,6 +127,7 @@ export function tick(s, dir) {
     } else if (s.exited) {
       const bonus = secondsLeft(s) * SCORE_TIME_BONUS;
       s.score += bonus;
+      s.lastBonus = bonus;
       s.state = S_LEVEL_DONE;
       s.stateTicks = EXIT_DELAY_TICKS;
     } else if (--s.timeTicks <= 0) {

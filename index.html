@@ -38,7 +38,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 <header class="top">
   <button class="ibtn" id="btnInfo" aria-label="Info om spillet">i</button>
   <h1>Gold Digger</h1>
-  <span class="ver" id="ver">v0.7.0</span>
+  <span class="ver" id="ver">v0.8.0</span>
   <button class="mute" id="btnMute" aria-label="Slå av lyd" aria-pressed="false">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
@@ -81,12 +81,19 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .card{max-width:420px;text-align:center;padding:20px 22px;border-radius:14px;background:var(--panel);border:2px solid var(--cu);box-shadow:0 10px 0 #0006}
 .card h2{margin:0 0 8px;font:700 24px/1.15 Silkscreen,monospace;color:var(--gold);text-wrap:balance}
 .card p{margin:0;color:var(--ink)}
+.stats{display:grid;grid-template-columns:auto auto;gap:6px 18px;margin:10px auto 4px;text-align:left;max-width:320px}
+.stats dt{color:var(--dim)}.stats dd{margin:0;font-weight:600;text-align:right}
+.card .hint{margin-top:12px;color:var(--gold);font-size:15px;animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.45}}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:2;padding:8px 16px;border-radius:10px;background:rgba(31,20,13,.9);border:2px solid var(--cu);color:var(--gold);font:700 20px/1.1 Silkscreen,monospace;white-space:nowrap;pointer-events:none}
+.toast[hidden]{display:none}
 </style>
 <main class="stage" id="stage">
   <canvas id="board" aria-label="Spillbrett"></canvas>
   <div class="badge" id="replayBadge" hidden>Avspilling</div>
   <div class="zoom"><button id="zoomIn" aria-label="Zoom inn">+</button><button id="zoomOut" aria-label="Zoom ut">−</button></div>
-  <div class="overlay" id="overlay"><div class="card"><h2 id="ovTitle">Gold Digger</h2><p id="ovText">Laster …</p></div></div>
+  <div class="toast" id="toast" hidden></div>
+  <div class="overlay" id="overlay"><div class="card"><h2 id="ovTitle">Gold Digger</h2><p id="ovText">Laster …</p><dl class="stats" id="ovStats" hidden></dl><p class="hint" id="ovHint" hidden></p></div></div>
 </main>
 
 <style>
@@ -183,6 +190,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
       <li><b>Stige:</b> grav oppover i jord, så klatrer du på en stige og faller ikke. Du kan klatre ned igjen. Stigen forsvinner når du går eller graver sidelengs.</li>
       <li>En stein som faller etter deg i en sjakt, knuser deg bare hvis du blir stående når du lander.</li>
       <li>Sitter du fast uten noen mulig utvei (ingenting å grave, dytte eller gå ut gjennom), mister du et liv etter 2 sekunder.</li>
+      <li><b>Leire</b> (rødbrun med striper) er hard og må hakkes to ganger. <b>Grus</b> (gul og kornete) raser ned i tomrom, men knuser deg ikke – den kan stenge veien.</li>
       <li><b>Diamanter</b> (1–4 per brett) er godt gjemt og gir 100 poeng. De faller og ruller som gull, men teller ikke mot gullkravet.</li>
       <li><b>Unnslapp:</b> går du unna en stein som allerede faller mot deg, får du 5 poeng («Puh!»).</li>
       <li>Gravd deg inn i en blindvei? «Gi opp» (R) starter brettet på nytt og koster ett liv.</li>
@@ -191,6 +199,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     <p>Styrekors (gli med fingeren) eller piltaster/WASD. Mellomrom = pause, R = gi opp brettet, +/− (eller knappene oppe til høyre) = zoom, M = lyd av/på, F = vis tilstandsflagg (F = faller, M = flyttet denne ticken).</p>
     <h3>Endringslogg</h3>
     <ul>
+      <li><b>0.8.0</b> – Statistikk etter død og fullført brett som venter på trykk. Nye jordtyper: leire (2 hakk) og grus (raser).</li>
       <li><b>0.7.0</b> – Diamanter (2 i brett 1, 3 i brett 2), poeng for å unnslippe fallende steiner, vibrasjon ved hendelser og valg for å skru av lyd og vibrasjon.</li>
       <li><b>0.6.0</b> – Lydeffekter (av/på oppe til høyre). Feilrapport: lag en kode av de siste forsøkene som kan spilles av nøyaktig.</li>
       <li><b>0.5.0</b> – Hopp opptil 2 ruter, så du kommer deg opp av sjakter du har gravd.</li>

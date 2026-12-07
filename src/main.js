@@ -26,6 +26,10 @@ let frame = 0;
 let snap = true;
 let shownState = -1;
 let shownLevel = -1;
+// Statistikk-skjerm etter død / fullført brett: venter på trykk før neste tick
+let statsAck = false;      // spilleren har trykket «fortsett»
+let statsShownAt = 0;      // tidspunkt (ms) – trykk de første 700 ms ignoreres
+const STATS_GUARD_MS = 700;
 
 const haptics = createHaptics();
 const controls = createControls({ pad: $('pad'), onAction, haptics });
@@ -53,7 +57,17 @@ function onAction(a) {
   if (a === 'zoomOut') { setZoom(renderer.zoom + 1); return; }
   if (a === 'debug') { debug = !debug; $('btnDebug').setAttribute('aria-pressed', String(debug)); return; }
   if (a === 'any') {
-    if (game.state === S_GAME_OVER || game.state === S_WON) { restartGame(game); resetView(); return; }
+    if (game.state === S_GAME_OVER || game.state === S_WON) {
+      if (performance.now() - statsShownAt < STATS_GUARD_MS) return;
+      restartGame(game); resetView(); return;
+    }
+    if (game.state === S_DYING || game.state === S_LEVEL_DONE) {
+      // Statistikk-skjermen: vent litt så et tastetrykk fra spillet ikke hopper over den
+      if (!paused || performance.now() - statsShownAt < STATS_GUARD_MS || $('info').open) return;
+      statsAck = true;
+      setPaused(false);
+      return;
+    }
     if (paused && !$('info').open) setPaused(false);
   }
 }
@@ -66,10 +80,65 @@ function setPaused(p) {
   $('btnPause').textContent = p ? 'Fortsett' : 'Pause';
 }
 
-function setOverlay(title, text) {
+function setOverlay(title, text, rows = null, hint = '') {
   $('ovTitle').textContent = title;
   $('ovText').textContent = text;
+  $('ovText').hidden = !text;
+  const box = $('ovStats');
+  box.textContent = '';
+  if (rows) {
+    for (const [k, v] of rows) {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v;
+      box.append(dt, dd);
+    }
+  }
+  box.hidden = !rows;
+  $('ovHint').textContent = hint;
+  $('ovHint').hidden = !hint;
   $('overlay').hidden = false;
+}
+
+/** Kort melding øverst på brettet som forsvinner av seg selv */
+let toastTimer = 0;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
+}
+
+function levelRows() {
+  return [
+    ['Gull', `${game.gold} av ${game.goldTotal} (krav ${game.required})`],
+    ['Diamanter', `${game.diamonds} av ${game.diamondTotal}`],
+    ['Unnslapp', String(game.dodges)],
+  ];
+}
+
+/** Vises når pausen etter død / fullført brett er over. Spillet står til man trykker. */
+function showStats() {
+  const tapHint = matchMedia('(pointer: coarse)').matches ? 'Trykk for å fortsette' : 'Trykk en tast eller klikk for å fortsette';
+  if (game.state === S_LEVEL_DONE) {
+    const last = game.levelIndex + 1 >= game.levels.length;
+    setOverlay('Brett fullført!', '', [
+      ...levelRows(),
+      ['Tidsbonus', `+${game.lastBonus}`],
+      ['Poeng', String(game.score)],
+    ], last ? tapHint : `${tapHint} til brett ${game.levelIndex + 2}`);
+  } else {
+    const lost = game.score - game.levelStartScore;
+    setOverlay(game.deathReason, '', [
+      ...levelRows(),
+      ['Liv igjen', String(game.lives - 1)],
+      ['Poeng', String(game.levelStartScore)],
+      ...(lost > 0 ? [['Tapt fra forsøket', `−${lost}`]] : []),
+    ], `${tapHint} – brettet starter på nytt`);
+  }
+  statsShownAt = performance.now();
+  paused = true;
+  $('btnPause').textContent = 'Fortsett';
 }
 
 function showIntro() {
@@ -104,25 +173,33 @@ function hud() {
 
 function onStateChange() {
   if (game.state === shownState && game.levelIndex === shownLevel) return;
+  const levelChanged = game.levelIndex !== shownLevel;
   shownState = game.state;
   shownLevel = game.levelIndex;
   switch (game.state) {
     case S_DYING:
-      setOverlay(game.deathReason, game.lives > 1 ? 'Du mister ett liv. Brettet starter på nytt.' : 'Siste liv brukt opp …');
+      // Ikke dekk til brettet – la eksplosjonen synes. Statistikk kommer når pausen er over.
+      toast(game.deathReason);
       break;
     case S_LEVEL_DONE:
-      setOverlay('Brett fullført!', `Diamanter: ${game.diamonds} av ${game.diamondTotal}. Unnslapp: ${game.dodges}. Tidsbonus lagt til. Poeng: ${game.score}`);
+      toast('Brett fullført!');
       break;
     case S_GAME_OVER:
-      setOverlay('Game over', `Poeng: ${game.score}. Trykk en retning for å prøve igjen.`);
+      setOverlay('Game over', '', [['Poeng', String(game.score)], ['Brett nådd', `${game.levelIndex + 1} av ${game.levels.length}`]],
+        'Trykk for å spille igjen');
+      statsShownAt = performance.now();
       break;
     case S_WON:
-      setOverlay('Alle brett klart!', `Sluttpoeng: ${game.score}. Trykk en retning for å spille igjen.`);
+      setOverlay('Alle brett klart!', '', [['Sluttpoeng', String(game.score)], ['Liv igjen', String(game.lives)]],
+        'Trykk for å spille igjen');
+      statsShownAt = performance.now();
       break;
     case S_PLAYING: // nytt forsøk eller nytt brett
       renderer.resetFx(game);
       snap = true;
-      showIntro();
+      statsAck = false;
+      if (levelChanged) showIntro();
+      else { $('overlay').hidden = true; controls.clear(); } // nytt forsøk: rett i gang
       break;
     default:
       break;
@@ -160,6 +237,11 @@ function loop(now) {
     acc += Math.min(dt, TICK_MS * MAX_STEPS);
     let steps = 0;
     while (acc >= TICK_MS && steps < MAX_STEPS) {
+      // Pausen etter død / fullført brett er over: vis statistikk og vent på trykk.
+      // (Ved siste liv går vi rett til «Game over», og avspilling venter aldri.)
+      const waiting = (game.state === S_DYING || game.state === S_LEVEL_DONE) && game.stateTicks <= 1
+        && !statsAck && !replay && !(game.state === S_DYING && game.lives <= 1);
+      if (waiting) { showStats(); acc = 0; break; }
       let dir;
       if (replay) {
         while (replay.list[replay.i] === 'G') { giveUp(game); replay.i++; }

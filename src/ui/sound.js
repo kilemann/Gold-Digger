@@ -4,7 +4,8 @@
 // kan gjenbrukes 1:1 på Amiga (Paula-samples trigget av de samme hendelsene).
 
 import { A_JUMP, A_STRAIN, S_DYING, S_LEVEL_DONE, S_GAME_OVER } from '../engine/constants.js';
-import { EV_DIG, EV_GOLD, EV_PUSH, EV_LAND, EV_EXPLODE, EV_DIAMOND, EV_DODGE } from '../engine/physics.js';
+import { EV_DIG, EV_GOLD, EV_PUSH, EV_LAND, EV_EXPLODE, EV_DIAMOND, EV_DODGE, EV_CLAY_HIT, EV_SAND } from '../engine/physics.js';
+import { T_SAND } from '../engine/constants.js';
 
 export function createSound() {
   let ctx = null;
@@ -72,6 +73,9 @@ export function createSound() {
 
   // ---------- effekter ----------
   const fx = {
+    clayHit() { tone('square', 320, 180, 0.06, 0.12); hiss(0.07, 0.25, 'bandpass', 1400, 700, 0, 2); },
+    sandDig() { hiss(0.14, 0.28, 'highpass', 1800, 900, 0, 0.6); },
+    sandFall() { hiss(0.2, 0.07, 'bandpass', 3000, 1500, 0, 0.5); },
     dig() { hiss(0.09, 0.35, 'bandpass', 900, 400, 0, 1.2); tone('square', 140, 90, 0.05, 0.06); },
     diamond() { [1568, 2093, 2637, 3136].forEach((f, k) => tone('sine', f, f, 0.22, 0.16, k * 0.06)); tone('triangle', 784, 784, 0.4, 0.12); },
     dodge() { hiss(0.18, 0.18, 'bandpass', 2400, 600, 0, 0.8); tone('triangle', 660, 990, 0.12, 0.12, 0.05); },
@@ -104,7 +108,9 @@ export function createSound() {
       else if (ev & EV_LAND) play('land');
       if (ev & EV_DIAMOND) play('diamond');
       else if (ev & EV_GOLD) play('gold');
-      else if (ev & EV_DIG) play('dig');
+      else if (ev & EV_DIG) play(s.digType === T_SAND ? 'sandDig' : 'dig');
+      else if (ev & EV_CLAY_HIT) play('clayHit');
+      if ((ev & EV_SAND) && !prev.sand) play('sandFall');
       if (ev & EV_DODGE) play('dodge');
       if (ev & EV_PUSH) play('push');
       else if (s.act === A_STRAIN) play('strain');
@@ -120,6 +126,7 @@ export function createSound() {
       }
       if (s.state === 0 && secondsLeft <= 10 && secondsLeft !== prev.sec && secondsLeft > 0) play('tickWarn');
     }
+    prev.sand = (s.events & EV_SAND) !== 0;
     prev.gold = s.gold; prev.open = s.gold >= s.required; prev.falling = s.playerFalling;
     prev.fallRows = s.fallRows; prev.state = s.state; prev.sec = secondsLeft;
   }

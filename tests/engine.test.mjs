@@ -608,3 +608,67 @@ test('sitter fast: diamant innen rekkevidde = ikke fast', () => {
   const g = lvl(['#######', '#WWWWW#', '#WPDXW#', '#WWWWW#', '#.*...#', '#######']);
   assert.equal(isPlayerStuck(g), false);
 });
+
+/* ---------------- 0.8.0: leire og grus ---------------- */
+import { T_CLAY, T_SAND, CLAY_HITS, T_DIRT } from '../src/engine/constants.js';
+import { EV_CLAY_HIT, EV_SAND } from '../src/engine/physics.js';
+
+test('leire: må hakkes 2 ganger, første hakk sprekker den uten at spilleren flytter seg', () => {
+  assert.equal(CLAY_HITS, 2);
+  const s = mk(['######', '#Pc..#', '#....#', '######']);
+  stepPhysics(s, DIR_RIGHT);
+  assert.equal(s.px, 1); assert.equal(at(s, 2, 1), T_CLAY); assert.equal(s.act, A_DIG);
+  assert.ok(s.events & EV_CLAY_HIT); assert.equal(s.grid.aux[1 * 6 + 2], 1);
+  stepPhysics(s, DIR_RIGHT);
+  assert.equal(s.px, 2); assert.equal(s.digType, T_CLAY);
+});
+
+test('leire: sprekkene blir værende om man går fra og kommer tilbake', () => {
+  const s = mk(['#######', '#.Pc..#', '#.....#', '#######']);
+  stepPhysics(s, DIR_RIGHT);           // 1 hakk
+  stepPhysics(s, DIR_LEFT);            // går bort
+  stepPhysics(s, DIR_RIGHT);           // tilbake
+  stepPhysics(s, DIR_RIGHT);           // 2. hakk → gjennom
+  assert.equal(s.px, 3);
+});
+
+test('leire: grave oppover i leire gir også stige', () => {
+  const s = mkG(['#####', '#.c.#', '#.P.#', '#...#', '#####']);
+  stepPhysics(s, DIR_UP); assert.equal(s.py, 2);
+  stepPhysics(s, DIR_UP); assert.equal(s.py, 1); assert.ok(s.climbing);
+});
+
+test('grus: faller 1 rute per tick, ruller ikke, og knuser ikke spilleren', () => {
+  const s = mk(['#####', '# s #', '#   #', '# P #', '#...#', '#####']);
+  stepPhysics(s, DIR_NONE); assert.equal(at(s, 2, 2), T_SAND); assert.ok(s.events & EV_SAND);
+  stepPhysics(s, DIR_NONE); assert.equal(at(s, 2, 2), T_SAND);   // stopper oppå spilleren
+  assert.ok(s.playerAlive);
+  stepPhysics(s, DIR_LEFT);                                       // går unna – grusen raser ned
+  assert.equal(at(s, 2, 3), T_SAND); assert.ok(s.playerAlive);
+  const r = mk(['#######', '#  o  #', '#  s  #', '#P....#', '#######']);
+  stepPhysics(r, DIR_NONE); assert.equal(at(r, 3, 1), T_ROCK);    // stein ruller ikke av grus
+});
+
+test('grus: kan graves som jord', () => {
+  const s = mk(['######', '#Ps..#', '#....#', '######']);
+  stepPhysics(s, DIR_RIGHT); assert.equal(s.px, 2); assert.equal(s.digType, T_SAND);
+});
+
+test('sitter fast: leire eller grus innen rekkevidde = ikke fast', () => {
+  assert.equal(isPlayerStuck(lvl(['#######', '#WWWWW#', '#WPcXW#', '#WWWWW#', '#.*...#', '#######'])), false);
+  assert.equal(isPlayerStuck(lvl(['#######', '#WWWWW#', '#WPsXW#', '#WWWWW#', '#.*...#', '#######'])), false);
+});
+
+test('tidsbonus huskes til statistikken', () => {
+  const g = createGame([{ name: 't', time: 10, required: 1, map: ['######', '#P*X.#', '#....#', '######'] }]);
+  tick(g, DIR_RIGHT); tick(g, DIR_RIGHT);
+  assert.equal(g.state, S_LEVEL_DONE); assert.equal(g.lastBonus, 10);
+});
+
+test('brett 1: diamanten i murboksen har to steiner over seg', () => {
+  const g = createGame([LEVELS[0]]);
+  assert.equal(at(g, 18, 16), T_DIAMOND);
+  assert.equal(at(g, 18, 15), T_ROCK);
+  assert.equal(at(g, 18, 14), T_ROCK);
+  assert.equal(at(g, 18, 6), T_DIRT);
+});

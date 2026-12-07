@@ -8,7 +8,7 @@
 // UBYTE grid[ROWS*COLS] i C på Amiga – ingen pekere, ingen allokering per tick.
 
 import {
-  T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_DIAMOND,
+  T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_DIAMOND, T_CLAY, T_SAND,
 } from './constants.js';
 
 export function createGrid(cols, rows) {
@@ -55,10 +55,11 @@ export function setCell(g, i, type, flags = 0, aux = 0) {
 // ---- ASCII-format for brett ----
 //  #  stål (kant)     W  murvegg (avrundet)   .  jord     (mellomrom) tom
 //  o  stein           *  gull                 P  spiller  X  utgang
-//  D  diamant
+//  D  diamant         c  leire (hard, 2 hakk)  s  grus (løs, raser)
 export const CHAR_TO_TYPE = {
   '#': T_STEEL, 'W': T_WALL, '.': T_DIRT, ' ': T_EMPTY,
   'o': T_ROCK, '*': T_GOLD, 'P': T_PLAYER, 'X': T_EXIT, 'D': T_DIAMOND,
+  'c': T_CLAY, 's': T_SAND,
 };
 
 export function parseLevel(lines, cols, rows) {

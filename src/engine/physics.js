@@ -22,6 +22,7 @@
 
 import {
   T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE, T_DIAMOND,
+  T_CLAY, T_SAND, CLAY_HITS,
   SCORE_DIAMOND, SCORE_DODGE,
   F_FALLING, F_MOVED, DIR_NONE, DIR_UP, DX, DY,
   PUSH_DELAY, EXPLODE_TICKS, SCORE_GOLD, JUMP_HANG_TICKS, JUMP_HEIGHT, DIR_LEFT, DIR_RIGHT, DIR_DOWN,
@@ -37,7 +38,9 @@ export const EV_LAND = 8;
 export const EV_EXPLODE = 16;
 export const EV_EXIT = 32;
 export const EV_DIAMOND = 64;
-export const EV_DODGE = 128;   // spilleren gikk unna en fallende ting som ellers ville truffet ham
+export const EV_DODGE = 128;
+export const EV_CLAY_HIT = 256; // hakket i leire uten å komme gjennom
+export const EV_SAND = 512;     // grus raste   // spilleren gikk unna en fallende ting som ellers ville truffet ham
 
 function isRounded(t) {
   // Stein, gull, diamant og murvegg er "runde" – ting ruller av dem. Stål, jord, spiller er flate.
@@ -117,6 +120,20 @@ function movePlayer(s, from, to, nx, ny) {
   s.grid.flags[to] |= F_MOVED;
   s.px = nx;
   s.py = ny;
+}
+
+// Grus: faller rett ned i tomrom, ruller ikke, knuser ikke (stopper oppå spilleren).
+function updateSand(s, x, y, i) {
+  const g = s.grid;
+  if (getType(g, x, y + 1) === T_EMPTY) {
+    const to = i + g.cols;
+    moveCell(g, i, to);
+    g.flags[to] |= F_FALLING | F_MOVED;
+    g.aux[to] = DIR_DOWN;
+    s.events |= EV_SAND;
+    return;
+  }
+  g.flags[i] &= ~F_FALLING;
 }
 
 // ---------- Spiller ----------
@@ -216,9 +233,24 @@ function playerAction(s, x, y, i, dir, supported) {
       s.act = A_WALK;
       break;
     case T_DIRT:
+    case T_SAND:
+      s.digType = t;
       movePlayer(s, i, to, nx, ny);
       s.events |= EV_DIG;
       s.act = A_DIG;
+      break;
+    case T_CLAY:
+      // Leire: hvert hakk sprekker den mer; ved CLAY_HITS går den i stykker og spilleren går inn.
+      // Teller ligger i aux og blir værende om man går fra og kommer tilbake.
+      s.act = A_DIG;
+      if (++g.aux[to] >= CLAY_HITS) {
+        s.digType = t;
+        g.aux[to] = 0;
+        movePlayer(s, i, to, nx, ny);
+        s.events |= EV_DIG;
+      } else {
+        s.events |= EV_CLAY_HIT;
+      }
       break;
     case T_GOLD:
       s.gold++;
@@ -311,6 +343,7 @@ export function stepPhysics(s, dir) {
   s.act = A_NONE;
   s.actDir = DIR_NONE;
   s.leftIdx = -1;
+  s.digType = 0;
 
   // Steg 1: nullstill "flyttet"-flagget
   for (let i = 0; i < flags.length; i++) flags[i] &= ~F_MOVED;
@@ -328,6 +361,9 @@ export function stepPhysics(s, dir) {
           break;
         case T_PLAYER:
           updatePlayer(s, x, y, i, dir);
+          break;
+        case T_SAND:
+          updateSand(s, x, y, i);
           break;
         case T_EXPLODE:
           if (--g.aux[i] === 0) setCell(g, i, T_EMPTY);

@@ -3,14 +3,14 @@
 // uten at motoren merker det.
 
 import {
-  T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE, T_DIAMOND,
+  T_EMPTY, T_DIRT, T_ROCK, T_GOLD, T_WALL, T_STEEL, T_PLAYER, T_EXIT, T_EXPLODE, T_DIAMOND, T_CLAY, T_SAND,
   SCORE_DIAMOND, SCORE_DODGE,
   F_FALLING, F_MOVED, EXPLODE_TICKS, TICK_RATE, SCORE_GOLD,
   A_NONE, A_WALK, A_DIG, A_GOLD, A_PUSH, A_STRAIN, A_BLOCKED, A_FALL, A_JUMP, A_HANG, A_CLIMB,
   DIR_LEFT, DIR_RIGHT, DX, DY,
 } from '../engine/constants.js';
 import { isExitOpen } from '../engine/game.js';
-import { EV_DIAMOND, EV_DODGE } from '../engine/physics.js';
+import { EV_DIAMOND, EV_DODGE, EV_CLAY_HIT } from '../engine/physics.js';
 import { drawMiner } from './miner.js';
 
 const TICK_MS = 1000 / TICK_RATE;
@@ -118,6 +118,31 @@ export function createRenderer(canvas) {
     g.beginPath(); g.moveTo(cx, s * .18); g.lineTo(s * .5, cy); g.lineTo(s * .2, cy); g.closePath(); g.fill();
   };
 
+  const drawClay = (g, s) => {
+    // Leire: tett, rødbrun, med lagdelte striper
+    g.fillStyle = '#8a4a35'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#9e5a43';
+    for (let k = 0; k < 4; k++) g.fillRect(0, s * (0.08 + k * 0.25), s, s * 0.1);
+    g.fillStyle = '#6e3626';
+    g.fillRect(s * .15, s * .2, s * .25, s * .05); g.fillRect(s * .55, s * .45, s * .3, s * .05); g.fillRect(s * .2, s * .7, s * .3, s * .05);
+  };
+  const drawClayCrack = (g, s) => {
+    g.strokeStyle = '#2a120b'; g.lineWidth = Math.max(1.2, s * .06); g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(s * .5, s * .05); g.lineTo(s * .42, s * .35); g.lineTo(s * .6, s * .55); g.lineTo(s * .48, s * .95);
+    g.moveTo(s * .42, s * .35); g.lineTo(s * .12, s * .45);
+    g.moveTo(s * .6, s * .55); g.lineTo(s * .9, s * .62);
+    g.stroke();
+  };
+  const drawSand = (g, s) => {
+    // Grus: lys, kornete, løs
+    g.fillStyle = '#c9a25c'; g.fillRect(0, 0, s, s);
+    const dots = [[.1, .15, '#e0bd78'], [.4, .1, '#a8803f'], [.75, .2, '#e0bd78'], [.25, .45, '#a8803f'], [.6, .4, '#f0d08f'],
+      [.85, .55, '#a8803f'], [.15, .8, '#e0bd78'], [.5, .7, '#a8803f'], [.75, .88, '#f0d08f'], [.35, .92, '#a8803f']];
+    for (const [x, y, c] of dots) { g.fillStyle = c; g.beginPath(); g.arc(x * s, y * s, s * .06, 0, Math.PI * 2); g.fill(); }
+  };
+  const groundSprite = (t) => (t === T_CLAY ? sprite('clay', drawClay) : t === T_SAND ? sprite('sand', drawSand) : sprite('dirt', drawDirt));
+
   const drawDiamond = (g, s) => {
     // Briljantslipt diamant: krone (øvre trapes) + paviljong (spiss nedover)
     const cx = s / 2; const top = s * .2; const mid = s * .42; const bot = s * .9;
@@ -170,7 +195,7 @@ export function createRenderer(canvas) {
 
   // ---------- Animasjonstilstand (kun UI) ----------
   const anim = { act: A_NONE, dir: 0, t0: 0, face: 1, step: false, pocketT0: -1e9, chuteT0: -1e9,
-    fromX: 0, fromY: 0, toX: 0, toY: 0, dug: false };
+    fromX: 0, fromY: 0, toX: 0, toY: 0, dug: false, dugType: 0 };
   let fx = [];   // partikler: jordsmuler, gullglimt, poeng-tekst (i rutenett-koordinater)
 
   /** Kalles av main etter hver tick, så animasjonen følger det motoren faktisk gjorde. */
@@ -180,7 +205,8 @@ export function createRenderer(canvas) {
     anim.fromX = anim.toX; anim.fromY = anim.toY;
     anim.toX = state.px; anim.toY = state.py;
     if (Math.abs(anim.toX - anim.fromX) + Math.abs(anim.toY - anim.fromY) > 1) { anim.fromX = anim.toX; anim.fromY = anim.toY; }
-    anim.dug = act === A_DIG;
+    anim.dug = act === A_DIG && state.digType !== 0;
+    anim.dugType = state.digType;
     if (state.actDir === DIR_LEFT) anim.face = -1;
     else if (state.actDir === DIR_RIGHT) anim.face = 1;
     if (state.events & EV_DODGE) {
@@ -201,13 +227,19 @@ export function createRenderer(canvas) {
     if (act === A_DIG) {
       // jordsmuler spruter bakover fra der hakka traff
       const dx = DX[state.actDir]; const dy = DY[state.actDir];
+      // Leire som bare sprakk: smulene kommer fra kanten av leirruta foran spilleren
+      const clayHit = (state.events & EV_CLAY_HIT) !== 0;
+      const reach = clayHit ? 0.6 : 0.35;
+      const t = clayHit ? T_CLAY : state.digType;
+      const cA = t === T_CLAY ? '#9e5a43' : t === T_SAND ? '#e0bd78' : '#7d5030';
+      const cB = t === T_CLAY ? '#6e3626' : t === T_SAND ? '#a8803f' : '#5a361c';
       for (let k = 0; k < 7; k++) {
         const spread = (k - 3) * 0.35;
         fx.push({ kind: 'crumb', t0: now, life: 380 + k * 25,
-          x: cx + dx * 0.35, y: cy + dy * 0.35 + 0.1,
+          x: cx + dx * reach, y: cy + dy * reach + 0.1,
           vx: -dx * (1.2 + (k % 3) * 0.5) + (dy ? spread : spread * 0.4),
           vy: -2.2 - (k % 4) * 0.5 - dy * 0.8,
-          c: k % 2 ? '#7d5030' : '#5a361c', r: 0.05 + (k % 3) * 0.025 });
+          c: k % 2 ? cA : cB, r: 0.05 + (k % 3) * 0.025 });
       }
     }
     if (act === A_GOLD) {
@@ -357,7 +389,7 @@ export function createRenderer(canvas) {
         let px = ox + x * tile;
         let py = oy + y * tile;
         // Stein/gull som flyttet seg denne ticken glir inn fra ruta den kom fra
-        if ((t === T_ROCK || t === T_GOLD || t === T_DIAMOND) && (flags[i] & F_MOVED) && aux[i]) {
+        if ((t === T_ROCK || t === T_GOLD || t === T_DIAMOND || t === T_SAND) && (flags[i] & F_MOVED) && aux[i]) {
           px -= DX[aux[i]] * (1 - k) * tile;
           py -= DY[aux[i]] * (1 - k) * tile;
         }
@@ -365,6 +397,11 @@ export function createRenderer(canvas) {
         switch (t) {
           case T_EMPTY: break;
           case T_DIRT: spr = sprite('dirt', drawDirt); break;
+          case T_SAND: spr = sprite('sand', drawSand); break;
+          case T_CLAY:
+            ctx.drawImage(sprite('clay', drawClay), px, py, sz, sz);
+            if (aux[i] > 0) spr = sprite('crack', drawClayCrack); // sprukket etter første hakk
+            break;
           case T_ROCK: spr = sprite('rock', drawRock); break;
           case T_GOLD: spr = sprite('gold', drawGold); break;
           case T_DIAMOND: spr = sprite('diamond', drawDiamond); break;
@@ -411,7 +448,7 @@ export function createRenderer(canvas) {
       // Jorda han graver seg inn i smuldrer bort mens han beveger seg inn
       if (anim.dug && k < 1) {
         ctx.globalAlpha = 1 - k;
-        ctx.drawImage(sprite('dirt', drawDirt), ox + anim.toX * tile, oy + anim.toY * tile, tile, tile);
+        ctx.drawImage(groundSprite(anim.dugType), ox + anim.toX * tile, oy + anim.toY * tile, tile, tile);
         ctx.globalAlpha = 1;
       }
       if (state.climbing) drawLadder(ox, oy, state);
