@@ -1,7 +1,7 @@
 // Gold Digger – motor-konstanter
 // Alt her er rene heltall slik at det kan oversettes 1:1 til C / m68k (#define / EQU).
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 
 // ---- Celletyper (1 byte per celle) ----
 export const T_EMPTY = 0;

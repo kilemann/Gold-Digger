@@ -1,5 +1,13 @@
 # Endringslogg – Gold Digger
 
+## 0.9.0 – 2026-12-08
+- **Mer grus og leire:** begge brett har nå ca. 60 % vanlig jord, 25 % grus og 15 % leire (målt av all gravbar jord). Leire ligger som liggende lag (linser), grus som lommer – ikke som spredte prikker.
+- Nytt verktøy `tools/strata.mjs` (`npm run strata -- <brett> <grus%> <leire%> <frø>`) som fordeler jordtypene. Fast frø gir alltid samme resultat (brett 1: frø 7, brett 2: frø 11). Rører bare vanlig jord, holder området rundt startpunktet fritt og legger aldri grus over tomrom (så ingenting raser ved start).
+- Gåtene er urørt: tunnelen med hullene og alle diamantplassene.
+- **Blåleire:** leira er nå blågrå i stedet for rødbrun, fordi den lignet for mye på murvegger (som ikke kan graves).
+- Mer tid fordi leire tar dobbelt så lang tid å grave: brett 1 170 s (fra 150), brett 2 230 s (fra 200).
+- Feilrapporter fra tidligere versjoner gir varsel om at brettet er endret.
+
 ## 0.8.0 – 2026-12-07
 - **Statistikk som venter på deg:** etter død og fullført brett vises først bare et kort varsel («Knust!», «Brett fullført!») så eksplosjonen/utgangen synes. Når pausen er over, kommer et statistikkort (gull, diamanter, unnslapp, liv igjen / tidsbonus, poeng) som står til du trykker. Trykk de første 0,7 s ignoreres, så et tastetrykk fra spillet ikke hopper over det.
 - Nytt forsøk på samme brett starter rett etter trykket (ingen ekstra intro). Nytt brett viser fortsatt introen. Siste liv går rett til «Game over», som også viser poeng.

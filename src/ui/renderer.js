@@ -119,15 +119,15 @@ export function createRenderer(canvas) {
   };
 
   const drawClay = (g, s) => {
-    // Leire: tett, rødbrun, med lagdelte striper
-    g.fillStyle = '#8a4a35'; g.fillRect(0, 0, s, s);
-    g.fillStyle = '#9e5a43';
+    // Blåleire: tett, blågrå, med lagdelte striper (skal ikke forveksles med murvegg)
+    g.fillStyle = '#5f6f7c'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#71828f';
     for (let k = 0; k < 4; k++) g.fillRect(0, s * (0.08 + k * 0.25), s, s * 0.1);
-    g.fillStyle = '#6e3626';
+    g.fillStyle = '#4a5864';
     g.fillRect(s * .15, s * .2, s * .25, s * .05); g.fillRect(s * .55, s * .45, s * .3, s * .05); g.fillRect(s * .2, s * .7, s * .3, s * .05);
   };
   const drawClayCrack = (g, s) => {
-    g.strokeStyle = '#2a120b'; g.lineWidth = Math.max(1.2, s * .06); g.lineCap = 'round';
+    g.strokeStyle = '#1c242b'; g.lineWidth = Math.max(1.2, s * .06); g.lineCap = 'round';
     g.beginPath();
     g.moveTo(s * .5, s * .05); g.lineTo(s * .42, s * .35); g.lineTo(s * .6, s * .55); g.lineTo(s * .48, s * .95);
     g.moveTo(s * .42, s * .35); g.lineTo(s * .12, s * .45);
@@ -231,8 +231,8 @@ export function createRenderer(canvas) {
       const clayHit = (state.events & EV_CLAY_HIT) !== 0;
       const reach = clayHit ? 0.6 : 0.35;
       const t = clayHit ? T_CLAY : state.digType;
-      const cA = t === T_CLAY ? '#9e5a43' : t === T_SAND ? '#e0bd78' : '#7d5030';
-      const cB = t === T_CLAY ? '#6e3626' : t === T_SAND ? '#a8803f' : '#5a361c';
+      const cA = t === T_CLAY ? '#71828f' : t === T_SAND ? '#e0bd78' : '#7d5030';
+      const cB = t === T_CLAY ? '#4a5864' : t === T_SAND ? '#a8803f' : '#5a361c';
       for (let k = 0; k < 7; k++) {
         const spread = (k - 3) * 0.35;
         fx.push({ kind: 'crumb', t0: now, life: 380 + k * 25,

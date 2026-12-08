@@ -61,6 +61,12 @@ npm run replay -- "GD1-..." --at 120   # brettet ved tick 120
 npm run replay -- "GD1-..." --trace    # én linje per tick
 ```
 
+## Jordtyper i brettene
+`tools/strata.mjs` fordeler grus og leire i vanlig jord (lag og lommer, fast frø):
+```
+npm run strata -- 1 25 15 7    # brett 1, 25 % grus, 15 % leire, frø 7 → skriver ny map-tekst
+```
+
 ## Lyd
 `ui/sound.js` lager alle effekter med Web Audio ut fra motorens hendelser (`events`, `act`). På Amiga kan de samme hendelsene trigge Paula-samples.
 
