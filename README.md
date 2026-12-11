@@ -67,6 +67,12 @@ npm run replay -- "GD1-..." --trace    # én linje per tick
 npm run strata -- 1 25 15 7    # brett 1, 25 % grus, 15 % leire, frø 7 → skriver ny map-tekst
 ```
 
+## Farer og tidsgrense
+```
+npm run hazards -- 1 3     # brett 1, frø 3: steiner over gull, løse steiner, fallfeller
+npm run route -- 1 13      # anslått ticks for en effektiv runde med krav 13 gull
+```
+
 ## Lyd
 `ui/sound.js` lager alle effekter med Web Audio ut fra motorens hendelser (`events`, `act`). På Amiga kan de samme hendelsene trigge Paula-samples.
 

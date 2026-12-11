@@ -1,5 +1,16 @@
 # Endringslogg – Gold Digger
 
+## 0.10.0 – 2026-12-11
+Brettene er gjort vanskeligere (for god tid, for lett gull, for få trusler).
+- **Gullkrav:** brett 1 13 av 15 (fra 8), brett 2 22 av 25 (fra 20) – de farlige klumpene må også hentes.
+- **Tid:** brett 1 85 s (fra 170), brett 2 80 s (fra 230). Satt til ca. 3,5 × en idealisert rute beregnet med nytt verktøy `tools/route.mjs` (korteste vei via nærmeste gull, leire teller dobbelt).
+- **Flere farer** lagt inn med nytt verktøy `tools/hazards.mjs` (fast frø 3):
+  - steiner rett over det meste av gullet som ikke allerede hadde det,
+  - ca. 40 ekstra løse steiner per brett, noen i stabler,
+  - 3 fallfeller per brett: 2×2 hulrom med jordtak og en stein over taket.
+- Verktøyet rører ikke gåtene (tunnelen, murboksene, pyramiden, hulen med koppen, diamantplassene) eller startområdet, og sjekker med motoren at ingenting nytt raser ved start.
+- Farten er uendret (7 ticks/s).
+
 ## 0.9.0 – 2026-12-08
 - **Mer grus og leire:** begge brett har nå ca. 60 % vanlig jord, 25 % grus og 15 % leire (målt av all gravbar jord). Leire ligger som liggende lag (linser), grus som lommer – ikke som spredte prikker.
 - Nytt verktøy `tools/strata.mjs` (`npm run strata -- <brett> <grus%> <leire%> <frø>`) som fordeler jordtypene. Fast frø gir alltid samme resultat (brett 1: frø 7, brett 2: frø 11). Rører bare vanlig jord, holder området rundt startpunktet fritt og legger aldri grus over tomrom (så ingenting raser ved start).
